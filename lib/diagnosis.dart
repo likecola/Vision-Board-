@@ -773,8 +773,8 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                 child: Text(
                   wide
                       ? tr(
-                          'D-패드 이동 · A 선택 · B 취소',
-                          'D-pad move · A pick · B undo',
+                          '카드를 눌러 2장 선택 · 키보드는 방향키 이동, Enter 선택, Backspace 취소',
+                          'Tap 2 cards · keyboard: arrows move, Enter picks, Backspace undoes',
                         )
                       : tr('카드를 눌러 2장 선택', 'Tap 2 cards'),
                   style: _jua(12, p.muted),
@@ -1064,8 +1064,8 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                   const SizedBox(height: 6),
                   Text(
                     tr(
-                      '고른 카드 6장 중, 각 무드의 카드가 차지한 비율이에요. 카드 1장이 약 17%예요.',
-                      'Share of your 6 picked cards that belong to each mood. One card is about 17%.',
+                      '고른 카드 6장 중, 각 무드의 카드가 차지한 비율이에요.',
+                      'Share of your 6 picked cards that belong to each mood.',
                     ),
                     textAlign: TextAlign.center,
                     style: _jua(11, rp.muted, height: 1.4),
@@ -1165,49 +1165,52 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     final rp = widget.paletteOf(key);
     final pct = ((_scores[key] ?? 0) / 6 * 100).round();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 24,
-            child: Text(
-              m.emoji,
-              style: const TextStyle(
-                fontSize: 14,
-                decoration: TextDecoration.none,
-              ),
-            ),
-          ),
-          Expanded(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: pct / 100),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.easeOut,
-              builder: (context, v, _) => Container(
-                height: 10,
-                alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .08),
-                  borderRadius: BorderRadius.circular(5),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(m.emoji, style: const TextStyle(fontSize: 15)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.title, style: _jua(14, top ? rp.accent : rp.text)),
+                    const SizedBox(height: 1),
+                    Text(m.tag, style: _jua(11.5, rp.muted)),
+                  ],
                 ),
-                child: FractionallySizedBox(
-                  widthFactor: v.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: top ? rp.accent : rp.accent.withValues(alpha: .55),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
+              ),
+              Text(
+                '$pct%',
+                style: _ps(8, top ? rp.accent : rp.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: pct / 100),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOut,
+            builder: (context, v, _) => Container(
+              height: 9,
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: FractionallySizedBox(
+                widthFactor: v.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: top ? rp.accent : rp.accent.withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(5),
                   ),
                 ),
               ),
-            ),
-          ),
-          SizedBox(
-            width: 44,
-            child: Text(
-              '$pct%',
-              textAlign: TextAlign.right,
-              style: _ps(8, top ? rp.accent : rp.muted),
             ),
           ),
         ],
