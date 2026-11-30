@@ -989,7 +989,7 @@ class _IntroOverlayState extends State<IntroOverlay>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              '어려운 비전보드, 사진만 채우면 끝 ✦',
+              '비전보드, 사진만 모으면 끝 ✦',
               textAlign: TextAlign.center,
               style: _jua(_portrait ? 14 : 16, _kPink),
             ),
@@ -1274,7 +1274,7 @@ class _IntroOverlayState extends State<IntroOverlay>
                             text: '스텔라',
                             style: TextStyle(color: Color(0xFFC2187A)),
                           ),
-                          TextSpan(text: ' ✦\n비전보드, 어렵지 않아!\n사진만 채우면 되니까\n나와 같이 만들어볼래?'),
+                          TextSpan(text: ' ✦\n비전보드, 사진만 모으면 돼!\n나랑 같이 만들어볼래?'),
                         ],
                       ),
                     ),

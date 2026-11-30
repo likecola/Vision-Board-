@@ -15,18 +15,24 @@ class DiagMood {
     required this.kwKo,
     required this.kwEn,
     required this.costume,
+    required this.tagKo,
+    required this.tagEn,
   });
 
   final String emoji;
   final String titleKo, titleEn;
   final String descKo, descEn;
   final List<String> kwKo, kwEn;
+  final String tagKo, tagEn;
 
   /// 스텔라 의상(MascotPainter costume 키)
   final String costume;
 
   String get title => tr(titleKo, titleEn);
   String get desc => tr(descKo, descEn);
+
+  /// 한 줄로 보는 유형 이름 (무드 버튼 설명, 결과 막대 옆에 쓴다)
+  String get tag => tr(tagKo, tagEn);
   List<String> get keywords => appLang.value == 'en' ? kwEn : kwKo;
 }
 
@@ -40,6 +46,8 @@ const diagMoods = <String, DiagMood>{
     kwKo: ['#끌어당김', '#확신', '#현실화'],
     kwEn: ['#manifest', '#conviction', '#claimit'],
     costume: 'manifestation',
+    tagKo: '선언하고 이루는 도전형',
+    tagEn: 'Says it out loud, then makes it happen',
   ),
   'soft_life': DiagMood(
     emoji: '🌿',
@@ -50,6 +58,8 @@ const diagMoods = <String, DiagMood>{
     kwKo: ['#여유', '#평온', '#나만의속도'],
     kwEn: ['#slow', '#calm', '#ownpace'],
     costume: 'soft_life',
+    tagKo: '여유와 평온을 택하는 휴식형',
+    tagEn: 'Chooses calm and a slower pace',
   ),
   'that_girl': DiagMood(
     emoji: '💪',
@@ -60,6 +70,8 @@ const diagMoods = <String, DiagMood>{
     kwKo: ['#루틴', '#자기관리', '#꾸준함'],
     kwEn: ['#routine', '#discipline', '#daily'],
     costume: 'that_girl',
+    tagKo: '루틴으로 쌓아가는 계획형',
+    tagEn: 'Builds results with daily routines',
   ),
   'cyber_dream': DiagMood(
     emoji: '🔮',
@@ -70,6 +82,8 @@ const diagMoods = <String, DiagMood>{
     kwKo: ['#나만의길', '#감각적', '#아이디어'],
     kwEn: ['#dreamcore', '#ownpath', '#original'],
     costume: 'cyber_dream',
+    tagKo: '나만의 길을 만드는 창작형',
+    tagEn: 'Creates a path of their own',
   ),
   'wanderlust': DiagMood(
     emoji: '🌍',
@@ -80,6 +94,8 @@ const diagMoods = <String, DiagMood>{
     kwKo: ['#여행', '#자유', '#새로운경험'],
     kwEn: ['#travel', '#freedom', '#explore'],
     costume: 'wanderlust',
+    tagKo: '경험을 찾아 떠나는 탐험형',
+    tagEn: 'Chases new places and experiences',
   ),
 };
 

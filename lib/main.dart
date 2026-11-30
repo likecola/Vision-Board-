@@ -71,6 +71,7 @@ class _IntroGateState extends State<IntroGate> {
   @override
   void initState() {
     super.initState();
+    ensureFullJua(); // 인트로에서 번들 폰트에 없는 한글이 깨지지 않도록 일찍 받아 둔다
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _returning = p.getBool('intro_seen') ?? false);
     });
@@ -1923,12 +1924,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     ],
   };
 
-  static const moodLabels = {
-    'manifestation': '✨ MNFST',
-    'soft_life': '🌿 SOFT',
-    'that_girl': '💪 GIRL',
-    'cyber_dream': '🔮 DREAM',
-    'wanderlust': '🌍 WNDRL',
+  // 무드 버튼 이름 — 한 눈에 어떤 느낌인지 알 수 있는 이름으로
+  static Map<String, String> get moodLabels => {
+    'manifestation': '✨ ${tr('끌어당김', 'MANIFEST')}',
+    'soft_life': '🌿 ${tr('소프트', 'SOFT')}',
+    'that_girl': '💪 ${tr('갓생', 'GO-GETTER')}',
+    'cyber_dream': '🔮 ${tr('드림', 'DREAM')}',
+    'wanderlust': '🌍 ${tr('노마드', 'NOMAD')}',
   };
 
   Future<void> _onLangChanged() async {
@@ -4544,6 +4546,35 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // 무드 pill — 한 줄, 넘치면 가로 스크롤(휴대폰), 남으면 가운데 정렬
   Widget _buildMoodPills() {
+    final dm = diagMoods[_currentMood];
+    final pillRow = _buildMoodPillRow();
+    if (dm == null) return pillRow;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        pillRow,
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            '${dm.emoji} ${dm.title} — ${dm.tag}',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Jua',
+              fontFamilyFallback: const [kFullJuaFamily],
+              fontSize: 12.5,
+              height: 1.3,
+              color: _theme.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMoodPillRow() {
     final pills = [
       for (final e in moodLabels.entries) _moodPillButton(e.key, e.value),
     ];
@@ -4720,8 +4751,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               text,
               style: TextStyle(
                 color: isActive ? _theme.screenBorder : _theme.textSecondary,
-                fontSize: 11,
-                fontFamily: 'SpaceMono',
+                fontSize: appLang.value == 'en' ? 11 : 13,
+                fontFamily: appLang.value == 'en' ? 'SpaceMono' : 'Jua',
+                fontFamilyFallback: const [kFullJuaFamily],
                 fontWeight: FontWeight.bold,
                 letterSpacing: 0.5,
               ),
