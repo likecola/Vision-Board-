@@ -2324,7 +2324,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   /// 보드를 선명하게 캡처한다. 폰처럼 작은 화면에서도 가로 [targetW]px 이상이 되도록 배율을 올린다.
   Future<ui.Image?> _captureBoard(double targetW) async {
     _selectCard(null);
-    await Future.delayed(const Duration(milliseconds: 120));
+    // 저장 이미지에서 사진이 잘리지 않도록, 보드 밖으로 삐져나간 카드를 먼저 안쪽으로 맞춘다.
+    if (_fitCardsInside()) _saveBoard();
+    await Future.delayed(const Duration(milliseconds: 200));
     final boundary =
         _boardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
@@ -2340,8 +2342,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     final t = _theme;
     final bw = board.width.toDouble(), bh = board.height.toDouble();
     final u = bw / 1000; // 1000 폭 기준 배율
-    final m = 60 * u; // 좌우·아래 여백
-    final head = 430 * u; // 머리말 영역
+    final m = 34 * u; // 좌우·아래 여백
+    final head = 270 * u; // 머리말 영역
     final w = bw + m * 2, h = head + bh + m;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w, h));
@@ -2383,9 +2385,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       tp.paint(canvas, Offset((w - tp.width) / 2, y));
     }
 
-    title('2027', 50 * u, 96 * u, t.accent, shadows: [Shadow(color: t.glowColor, blurRadius: 40 * u)]);
-    title('VISION BOARD', 190 * u, 36 * u, t.textPrimary);
-    _paintMoodHeader(canvas, w, 262 * u, 346 * u, u);
+    title('2027 VISION BOARD', 46 * u, 50 * u, t.accent, shadows: [Shadow(color: t.glowColor, blurRadius: 30 * u)]);
+    _paintMoodHeader(canvas, w, 130 * u, 204 * u, u);
 
     final dst = Rect.fromLTWH(m, head, bw, bh);
     final rr = RRect.fromRectAndRadius(dst, Radius.circular(bw * 0.025));
@@ -3188,9 +3189,75 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   }
 
   void _generateDefaultBoard() {
+    // 보드가 아직 그려지기 전이면 실제 크기를 모른다 → 크기가 정해진 뒤에 한 번 더 맞춰 만든다.
+    _relayoutPending = _boardW <= 0 || _boardH <= 0;
     final newCards = _buildMoodCards('manifestation', Random(56));
     setState(() => cards = newCards);
     _saveBoard();
+  }
+
+  bool _relayoutPending = false;
+  Size _fitSize = Size.zero;
+
+  /// 보드 크기가 정해지거나 바뀔 때 호출 (보드 LayoutBuilder).
+  void _onBoardSized(double w, double h) {
+    if (w <= 0 || h <= 0 || isLoading || cards.isEmpty) return;
+    if (_relayoutPending) {
+      _relayoutPending = false;
+      _fitSize = Size(w, h);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => cards = _buildMoodCards('manifestation', Random(56)));
+        _initFloatOffsets();
+        _updateFloatSpeed();
+        _saveBoard();
+      });
+      return;
+    }
+    // 처음 불러올 때 한 번만 맞춘다. (창 크기를 바꿀 때마다 맞추면 가로/세로를 돌리기만 해도
+    // 카드가 계속 줄고 저장되므로, 그 밖에는 내보내기 직전에만 맞춘다.)
+    if (_fitSize == Size.zero) {
+      _fitSize = Size(w, h);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _fitCardsInside()) _saveBoard();
+      });
+    }
+  }
+
+  /// 화면 비율이 달라져도(휴대폰↔컴퓨터, 가로↔세로) 카드가 보드 밖으로 잘리지 않게 한다:
+  /// 보드보다 큰 카드는 줄이고, 삐져나간 카드는 안쪽으로 당긴다.
+  bool _fitCardsInside() {
+    final bw = _boardW, bh = _boardH;
+    if (bw <= 0 || bh <= 0 || cards.isEmpty) return false;
+    final u = _unit(bw, bh);
+    var any = false;
+    for (final c in cards) {
+      final photo = c.imageUrl != null || c.imageBase64 != null;
+      var w = c.width(u), h = c.height(u) + (photo ? 24 : 0);
+      final cs = cos(c.rotation).abs(), sn = sin(c.rotation).abs();
+      var ew = w * cs + h * sn, eh = w * sn + h * cs; // 기울어진 카드가 차지하는 사각형
+      final k = min(1.0, min((bw - 8) / ew, (bh - 8) / eh));
+      final cx = c.x(bw) + w / 2, cy = c.y(bh) + h / 2;
+      if (k < 1) {
+        w *= k;
+        h *= k;
+        ew *= k;
+        eh *= k;
+      }
+      final ncx = cx.clamp(ew / 2 + 2, bw - ew / 2 - 2).toDouble();
+      final ncy = cy.clamp(eh / 2 + 2, bh - eh / 2 - 2).toDouble();
+      if (k < 1 || (ncx - cx).abs() > 1 || (ncy - cy).abs() > 1) {
+        if (k < 1) {
+          c.widthRatio *= k;
+          c.heightRatio *= k;
+        }
+        c.xRatio = (ncx - w / 2) / bw;
+        c.yRatio = (ncy - h / 2) / bh;
+        any = true;
+      }
+    }
+    if (any && mounted) setState(() {});
+    return any;
   }
 
   // 보드의 실제 크기 (보드 화면 LayoutBuilder가 갱신)
@@ -4195,6 +4262,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                         final screenH = inner.maxHeight;
                         _boardW = screenW;
                         _boardH = screenH;
+                        _onBoardSized(screenW, screenH);
                         return GestureDetector(
                           onTap: () => _selectCard(null),
                           behavior: HitTestBehavior.translucent,
