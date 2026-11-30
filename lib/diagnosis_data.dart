@@ -43,7 +43,7 @@ const diagMoods = <String, DiagMood>{
     titleEn: 'MANIFESTATION',
     descKo: '원하는 걸 먼저 크게 외치는 사람.\n말하는 대로 결국 내 것으로 만들어요.',
     descEn: 'You claim what you want out loud, first.\nWhat you speak eventually becomes yours.',
-    kwKo: ['#끌어당김', '#확신', '#현실화'],
+    kwKo: ['#개척', '#확신', '#현실화'],
     kwEn: ['#manifest', '#conviction', '#claimit'],
     costume: 'manifestation',
     tagKo: '선언하고 이루는 도전형',
