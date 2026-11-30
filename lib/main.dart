@@ -1927,11 +1927,11 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // 무드 버튼 이름 — 한 눈에 어떤 느낌인지 알 수 있는 이름으로
   static Map<String, String> get moodLabels => {
-    'manifestation': '✨ ${tr('끌어당김', 'MANIFEST')}',
-    'soft_life': '🌿 ${tr('소프트', 'SOFT')}',
+    'manifestation': '✨ ${tr('주인공', 'STAR')}',
+    'soft_life': '🌿 ${tr('여유', 'SLOW')}',
     'that_girl': '💪 ${tr('갓생', 'GO-GETTER')}',
-    'cyber_dream': '🔮 ${tr('드림', 'DREAM')}',
-    'wanderlust': '🌍 ${tr('노마드', 'NOMAD')}',
+    'cyber_dream': '🔮 ${tr('상상', 'DREAMER')}',
+    'wanderlust': '🌍 ${tr('여행', 'WANDER')}',
   };
 
   Future<void> _onLangChanged() async {
@@ -2155,6 +2155,172 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
+  /// 이미지 머리말 — 무드 칩(이름 · 유형)과 한 줄 문구. 보드 아래가 아니라 위쪽에 둔다.
+  /// [u] 는 1080 폭 기준 배율.
+  void _paintMoodHeader(Canvas canvas, double w, double chipY, double quoteY, double u) {
+    final t = _theme;
+    final dm = diagMoods[_currentMood];
+    TextPainter tp(String text, double size, Color color, {FontWeight weight = FontWeight.normal, double maxW = 900}) {
+      return TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: color,
+            fontSize: size,
+            fontFamily: 'Jua',
+            fontFamilyFallback: const [kFullJuaFamily],
+            fontWeight: weight,
+            height: 1.25,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: maxW * u);
+    }
+
+    if (dm != null) {
+      final p = tp('${dm.title}  ·  ${dm.tag}', 29 * u, t.textPrimary);
+      final padX = 30 * u, padY = 13 * u;
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH((w - p.width) / 2 - padX, chipY, p.width + padX * 2, p.height + padY * 2),
+        Radius.circular(40 * u),
+      );
+      canvas.drawRRect(rect, Paint()..color = t.accent.withOpacity(0.16));
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 * u
+          ..color = t.accent,
+      );
+      p.paint(canvas, Offset((w - p.width) / 2, chipY + padY));
+    }
+    // 보드 안에 내가 쓴 짧은 글귀가 있으면 그걸, 없으면 무드에 맞는 영어 문구를
+    String? phrase;
+    for (final c in cards) {
+      final s = c.text?.trim();
+      if (s != null && s.isNotEmpty && s.length <= 30) {
+        phrase = s;
+        break;
+      }
+    }
+    phrase ??= (_suggestionSets[_currentMood]?['en'] ?? const ['Make it happen']).first;
+    final q = tp('—  $phrase  —', 32 * u, t.accent, maxW: 860);
+    q.paint(canvas, Offset((w - q.width) / 2, quoteY));
+  }
+
+  /// PNG 바이트에서 가로×세로를 읽는다.
+  String _pngSize(Uint8List b) {
+    if (b.length < 24) return '';
+    final bd = ByteData.sublistView(b);
+    return '${bd.getUint32(16)}×${bd.getUint32(20)}';
+  }
+
+  /// 저장 전에 실제 이미지를 보여 주는 미리보기. 저장하기 / 공유하기를 여기서 고른다.
+  Future<void> _showImagePreview({
+    required Uint8List bytes,
+    required String filename,
+    required String title,
+    required String spec,
+  }) {
+    final t = _theme;
+    final maxH = min(MediaQuery.of(context).size.height * 0.6, 560.0);
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: t.deviceBg2,
+        insetPadding: const EdgeInsets.all(14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: TextStyle(fontFamily: 'Jua', fontFamilyFallback: const [kFullJuaFamily], fontSize: 17, color: t.textPrimary)),
+              const SizedBox(height: 2),
+              Text(spec, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Jua', fontFamilyFallback: const [kFullJuaFamily], fontSize: 12, color: t.textSecondary)),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxH),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(tr('닫기', 'Close'), style: TextStyle(fontFamily: 'Jua', color: t.textSecondary)),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(side: BorderSide(color: t.accent)),
+                    onPressed: () {
+                      _downloadBytes(bytes, filename);
+                      _notify(tr('저장했어요 ✨', 'Saved ✨'));
+                    },
+                    child: Text(tr('저장하기', 'Save'), style: TextStyle(fontFamily: 'Jua', fontFamilyFallback: const [kFullJuaFamily], color: t.accent)),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: t.accent, foregroundColor: t.deviceBg),
+                    onPressed: () => _deliverFile(bytes, filename, 'image/png'),
+                    child: Text(tr('공유하기', 'Share'), style: const TextStyle(fontFamily: 'Jua', fontFamilyFallback: [kFullJuaFamily])),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 움직이는 스토리 미리보기 — 화면 위에 영상 플레이어 + 버튼을 띄운다.
+  void _showVideoPreview(Uint8List bytes, String type, String ext) {
+    final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], type));
+    final accent = _cssHex(_theme.accent);
+    final dark = _cssHex(_theme.deviceBg);
+    final overlay = html.DivElement()
+      ..style.cssText =
+          'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;box-sizing:border-box;font-family:Jua,sans-serif;';
+    final title = html.DivElement()
+      ..text = tr('움직이는 스토리 미리보기 · 720×1280 (세로 9:16) · 5초', 'Animated story preview · 720×1280 (vertical 9:16) · 5 s')
+      ..style.cssText = 'color:#fff;font-size:14px;text-align:center;';
+    final video = html.VideoElement()
+      ..src = url
+      ..autoplay = true
+      ..loop = true
+      ..muted = true
+      ..controls = true
+      ..setAttribute('playsinline', '')
+      ..style.cssText = 'max-width:100%;max-height:68vh;border-radius:14px;background:#000;';
+    void close() {
+      overlay.remove();
+      html.Url.revokeObjectUrl(url);
+    }
+
+    html.ButtonElement btn(String label, String bg, String fg, void Function() onTap) {
+      final b = html.ButtonElement()
+        ..text = label
+        ..style.cssText =
+            'border:0;border-radius:22px;padding:10px 18px;font-size:15px;font-family:inherit;background:$bg;color:$fg;cursor:pointer;';
+      b.onClick.listen((_) => onTap());
+      return b;
+    }
+
+    final row = html.DivElement()..style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;';
+    row.children.addAll([
+      btn(tr('닫기', 'Close'), '#444', '#fff', close),
+      btn(tr('저장하기', 'Save'), '#fff', '#111', () => _downloadBytes(bytes, 'vision_board_story.$ext')),
+      btn(tr('공유하기', 'Share'), accent, dark, () => _deliverFile(bytes, 'vision_board_story.$ext', type)),
+    ]);
+    overlay.children.addAll([title, video, row]);
+    html.document.body!.append(overlay);
+  }
+
   /// 보드를 선명하게 캡처한다. 폰처럼 작은 화면에서도 가로 [targetW]px 이상이 되도록 배율을 올린다.
   Future<ui.Image?> _captureBoard(double targetW) async {
     _selectCard(null);
@@ -2166,16 +2332,17 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     return boundary.toImage(pixelRatio: ratio);
   }
 
-  /// 무드 색 배경 + 2027 제목 + 둥근 글로우 프레임에 담긴 고해상도 보드 이미지
+  /// 무드 색 배경 + 2027 제목 + 무드 칩 + 한 줄 문구 + 둥근 글로우 프레임에 담긴 고해상도 보드 이미지
   Future<Uint8List?> _renderBoardPng() async {
     await ensureFullJuaLoaded();
     final board = await _captureBoard(1500);
     if (board == null) return null;
     final t = _theme;
     final bw = board.width.toDouble(), bh = board.height.toDouble();
-    final m = bw * 0.06; // 바깥 여백
-    final head = bw * 0.19; // 제목 영역
-    final w = bw + m * 2, h = bh + m * 2 + head;
+    final u = bw / 1000; // 1000 폭 기준 배율
+    final m = 60 * u; // 좌우·아래 여백
+    final head = 430 * u; // 머리말 영역
+    final w = bw + m * 2, h = head + bh + m;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w, h));
     canvas.drawRect(
@@ -2189,10 +2356,10 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         ),
     );
     final rng = Random(5);
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 46; i++) {
       canvas.drawCircle(
         Offset(rng.nextDouble() * w, rng.nextDouble() * h),
-        w * (0.0012 + rng.nextDouble() * 0.0025),
+        u * (1.4 + rng.nextDouble() * 3.4),
         Paint()
           ..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(
             0.10 + rng.nextDouble() * 0.25,
@@ -2215,11 +2382,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       )..layout();
       tp.paint(canvas, Offset((w - tp.width) / 2, y));
     }
-    title('2027', m * 0.7, head * 0.4, t.accent,
-        shadows: [Shadow(color: t.glowColor, blurRadius: head * 0.3)]);
-    title('VISION BOARD', m * 0.7 + head * 0.5, head * 0.19, t.textPrimary);
 
-    final dst = Rect.fromLTWH(m, m + head, bw, bh);
+    title('2027', 50 * u, 96 * u, t.accent, shadows: [Shadow(color: t.glowColor, blurRadius: 40 * u)]);
+    title('VISION BOARD', 190 * u, 36 * u, t.textPrimary);
+    _paintMoodHeader(canvas, w, 262 * u, 346 * u, u);
+
+    final dst = Rect.fromLTWH(m, head, bw, bh);
     final rr = RRect.fromRectAndRadius(dst, Radius.circular(bw * 0.025));
     canvas.drawRRect(
       rr.inflate(bw * 0.006),
@@ -2253,8 +2421,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     try {
       final bytes = await _renderBoardPng();
       if (bytes == null) return;
-      _downloadBytes(bytes, 'vision_board.png');
-      _notify(tr('보드 이미지를 저장했어요 🎨', 'Board image saved 🎨'));
+      if (!mounted) return;
+      setState(() => _isExporting = false); // 미리보기가 떠 있는 동안은 저장 중 표시를 끈다
+      await _showImagePreview(
+        bytes: bytes,
+        filename: 'vision_board.png',
+        title: tr('보드 이미지 미리보기', 'Board image preview'),
+        spec: tr('${_pngSize(bytes)} · 고화질 PNG', '${_pngSize(bytes)} · high-res PNG'),
+      );
     } catch (e) {
       _notify('Error: $e', error: true);
     } finally {
@@ -2377,8 +2551,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       // 헤더 — 2027 + 디데이
       drawCenteredText(
         '2027',
-        120,
-        size: 110,
+        90,
+        size: 100,
         color: t.accent,
         letterSpacing: 8,
         fam: 'PressStart2P',
@@ -2386,8 +2560,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       );
       drawCenteredText(
         'VISION BOARD',
-        270,
-        size: 44,
+        235,
+        size: 40,
         letterSpacing: 8,
         fam: 'PressStart2P',
       );
@@ -2396,16 +2570,17 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         daysLeft >= 0
             ? tr('2027년까지  D-$daysLeft', '2027 in  D-$daysLeft')
             : tr('2027, 시작!', '2027 is here'),
-        345,
-        size: 28,
+        305,
+        size: 26,
         color: t.textSecondary,
         weight: FontWeight.normal,
         letterSpacing: 2,
         fam: 'Jua',
       );
+      _paintMoodHeader(canvas, w, 372, 452, 1.0);
 
       // 보드를 남는 세로 공간에 크게, 한가운데로 놓는다 (아래 문구·주소는 넣지 않는다)
-      const contentTop = 440.0, contentBottom = h - 150;
+      const contentTop = 545.0, contentBottom = h - 110;
       const maxImgW = 980.0, maxImgH = contentBottom - contentTop;
       final aspect = board.width / board.height;
       double imgW = maxImgW;
@@ -2455,7 +2630,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     try {
       final bytes = await _renderStoryPng();
       if (bytes == null) return;
-      await _deliverFile(bytes, 'vision_board_story.png', 'image/png');
+      if (!mounted) return;
+      setState(() => _isExporting = false);
+      await _showImagePreview(
+        bytes: bytes,
+        filename: 'vision_board_story.png',
+        title: tr('스토리 이미지 미리보기', 'Story image preview'),
+        spec: tr('${_pngSize(bytes)} · 세로 9:16 — 인스타 스토리에 딱 맞는 크기예요', '${_pngSize(bytes)} · vertical 9:16, made for Instagram stories'),
+      );
     } catch (e) {
       _notify('Error: $e', error: true);
     } finally {
@@ -2551,9 +2733,10 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           if (a < 0.05) continue;
           ctx.globalAlpha = a * 0.9;
           ctx.fillStyle = (s.r > 4) ? '#ffffff' : spark;
-          // 십자 반짝이
-          ctx.fillRect(s.x - s.r, s.y - s.r * 0.18, s.r * 2, s.r * 0.36);
-          ctx.fillRect(s.x - s.r * 0.18, s.y - s.r, s.r * 0.36, s.r * 2);
+          // 십자 반짝이 — 천천히 위로 떠오른다
+          final sy = (((s.y - t * 0.045 * s.sp) % ch) + ch) % ch;
+          ctx.fillRect(s.x - s.r, sy - s.r * 0.18, s.r * 2, s.r * 0.36);
+          ctx.fillRect(s.x - s.r * 0.18, sy - s.r, s.r * 0.36, s.r * 2);
         }
         ctx.globalAlpha = 1;
         if (t < totalMs) {
@@ -2586,7 +2769,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           ? res
           : Uint8List.view(res as ByteBuffer);
       final ext = type.contains('mp4') ? 'mp4' : 'webm';
-      await _deliverFile(bytes, 'vision_board_story.$ext', type);
+      if (mounted) setState(() => _isExporting = false);
+      _showVideoPreview(bytes, type, ext);
     } catch (e) {
       html.window.console.log('[video] error $e');
       _notify('Error: $e', error: true);
@@ -4571,8 +4755,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       ),
       (
         icon: Icons.share_sharp,
-        label: tr('공유', 'SHARE'),
-        help: tr('내 보드 링크를 복사해요. 내 사진은 링크에 담기지 않아요 (사진은 내보내기로).', 'Copy a link to your board. Your own photos do not travel in links (use Export).'),
+        label: tr('친구 초대', 'INVITE'),
+        help: tr('내 보드 링크를 복사해서 친구에게 보내요. 친구는 \'나도 만들기\'로 바로 시작할 수 있어요. 사진은 빈 칸으로 보이니 사진 공유는 내보내기를 써요.', 'Copy a link to send a friend, who can tap "Make mine" to start. Photos show as empty slots, so share photos from Export.'),
         onTap: _shareBoard,
       ),
       (
