@@ -117,8 +117,8 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     )..repeat();
     _newDeck();
     _say(
-      '안녕, 나는 스텔라! 카드를 보고 끌리는 걸 라운드마다 2장씩 골라줘. 정답은 없어!',
-      "Hi, I'm Stella! Pick the 2 cards that pull you each round. No wrong answers!",
+      '안녕, 나는 스텔라! 비전보드, 어렵게 생각하지 마. 몇 가지만 고르면 내 보드가 만들어져!',
+      "Hi, I'm Stella! Vision boards don't have to be hard. Pick a few cards and your board gets made!",
     );
     widget.controller._handler = _onKey;
     appLang.addListener(_rebuild);
@@ -250,7 +250,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     WebSynth.instance.startDiagnosis();
     setState(() {
       _phase = _Phase.round;
-      _say('카드 중에서 끌리는 2장을 골라봐!', 'Pick the 2 cards that pull you!');
+      _say('끌리는 카드를 2장 골라봐! 질문마다 2장씩이야.', 'Pick 2 cards that pull you! Two per question.');
     });
   }
 
@@ -601,30 +601,93 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
   }
 
   // ── 안내 ──
+  Widget _guideStep(String n, String ko, String en) {
+    final p = widget.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent),
+            child: Text(n, style: _ps(8, p.bg)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr(ko, en), style: _jua(14, p.text, height: 1.35)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildGuide(bool wide) {
     final p = widget.palette;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _mascot(wide ? 9 : 7),
-            const SizedBox(height: 16),
-            _bubble(tr(_sayKo, _sayEn), size: wide ? 18 : 16, maxW: 420),
-            const SizedBox(height: 18),
-            _pill(
-              tr('A  시작하기', 'A  START'),
-              () => _onKey(DiagKey.a),
-              filled: true,
-              size: 17,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              tr('3번의 질문 · 약 30초', '3 questions · about 30 sec'),
-              style: _jua(12, p.muted),
-            ),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _mascot(wide ? 8 : 6),
+              const SizedBox(height: 12),
+              _bubble(tr(_sayKo, _sayEn), size: wide ? 17 : 15, maxW: 420),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.accent.withValues(alpha: .5)),
+                  color: Colors.white.withValues(alpha: .05),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(
+                        '비전보드가 막막했다면, 여기서 시작해요',
+                        'Vision boards feel overwhelming? Start here',
+                      ),
+                      style: _jua(15, p.accent),
+                    ),
+                    const SizedBox(height: 6),
+                    _guideStep(
+                      '1',
+                      '질문 3개에 답하면 나에게 어울리는 무드가 정해져요.',
+                      'Answer 3 questions and we find the mood that fits you.',
+                    ),
+                    _guideStep(
+                      '2',
+                      '질문마다 끌리는 카드를 2장씩 골라요. 정답은 없어요!',
+                      'On each question, pick 2 cards that pull you. No wrong answers!',
+                    ),
+                    _guideStep(
+                      '3',
+                      '그 무드로 보드가 꾸며져요. 이제 사진만 채우면 끝!',
+                      'Your board is styled for that mood. Just add your photos and you are done!',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _pill(
+                tr('A  시작하기', 'A  START'),
+                () => _onKey(DiagKey.a),
+                filled: true,
+                size: 17,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr('3번의 질문 · 약 30초', '3 questions · about 30 sec'),
+                style: _jua(12, p.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -661,17 +724,32 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  'Q${_round + 1}. ${round.question}',
-                  style: _jua(wide ? 22 : 18, p.text),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Q${_round + 1}. ${round.question}',
+                      style: _jua(wide ? 22 : 18, p.text),
+                    ),
+                  ),
+                  Text(
+                    '${picks.length}/2',
+                    style: _ps(10, picks.length == 2 ? p.accent : p.muted),
+                  ),
+                ],
               ),
+              const SizedBox(height: 4),
               Text(
-                '${picks.length}/2',
-                style: _ps(10, picks.length == 2 ? p.accent : p.muted),
+                picks.length == 2
+                    ? tr('좋아요! 아래 ‘다음’을 눌러요', 'Great! Press Next below')
+                    : tr(
+                        '끌리는 카드를 2장 골라주세요 · 정답은 없어요',
+                        'Pick 2 cards that pull you · no wrong answers',
+                      ),
+                style: _jua(12, picks.length == 2 ? p.accent : p.muted),
               ),
             ],
           ),
@@ -939,8 +1017,59 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                         ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  Text(
+                    appLang.value == 'en'
+                        ? diagMoodLong[res]!.en
+                        : diagMoodLong[res]!.ko,
+                    textAlign: TextAlign.center,
+                    style: _jua(13, rp.text, height: 1.55),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white.withValues(alpha: .06),
+                      border: Border.all(color: rp.accent.withValues(alpha: .35)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('내 보드엔 이런 사진을 채워봐요', 'Fill your board with photos like these'),
+                          style: _jua(12, rp.accent),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          appLang.value == 'en'
+                              ? diagMoodLong[res]!.tipEn
+                              : diagMoodLong[res]!.tipKo,
+                          style: _jua(13, rp.text, height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('무드별 비율', 'MOOD MIX'),
+                      style: _jua(12, rp.muted),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   for (final key in sorted) _bar(key, key == res),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      '고른 카드 6장 중, 각 무드의 카드가 차지한 비율이에요. 카드 1장이 약 17%예요.',
+                      'Share of your 6 picked cards that belong to each mood. One card is about 17%.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: _jua(11, rp.muted, height: 1.4),
+                  ),
                   const SizedBox(height: 8),
                   if (secondPct > 0)
                     Text(
@@ -958,6 +1087,8 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+            _buildCombo(cardW, res, second, secondPct > 0),
             const SizedBox(height: 16),
             Wrap(
               spacing: 12,
@@ -977,6 +1108,54 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             Text('', style: _jua(1, p.muted)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// "최상의 조합" — 내 1·2위 무드 조합 + 가장 잘 맞는 찰떡 무드
+  Widget _buildCombo(double cardW, String top, String second, bool hasSecond) {
+    final p = widget.palette;
+    final a = diagMoods[top]!;
+    final partnerKey = diagBestPartner[top]!;
+    final partner = diagMoods[partnerKey]!;
+    final b = hasSecond && second != top ? diagMoods[second]! : partner;
+    final bKey = hasSecond && second != top ? second : partnerKey;
+    return Container(
+      width: cardW,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: .6), width: 2),
+        color: Colors.white.withValues(alpha: .05),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('✦ 나의 최상의 조합', '✦ MY BEST COMBO'),
+            style: _jua(13, p.accent),
+          ),
+          const SizedBox(height: 6),
+          Text('${a.emoji} ${a.title}  ×  ${b.emoji} ${b.title}',
+              style: _jua(18, p.text)),
+          const SizedBox(height: 4),
+          Text(compatLine(top, bKey), style: _jua(13, p.muted, height: 1.4)),
+          const SizedBox(height: 12),
+          Text(
+            tr('💞 나와 찰떡인 무드', '💞 MY PERFECT MATCH'),
+            style: _jua(13, p.accent),
+          ),
+          const SizedBox(height: 6),
+          Text('${partner.emoji} ${partner.title}', style: _jua(18, p.text)),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              '친구 중에 이 무드가 있다면 서로의 보드를 공유해 보세요!',
+              'If a friend is this mood, swap boards with them!',
+            ),
+            style: _jua(12, p.muted, height: 1.4),
+          ),
+        ],
       ),
     );
   }
