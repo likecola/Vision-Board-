@@ -1413,6 +1413,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // ★ 공유 보드 뷰 상태
   bool _isSharedView = false;
+  bool _sharedBannerOpen = true; // 처음엔 크게, 몇 초 뒤 작은 버튼으로 접힌다
   String? _sharedResultMood; // 공유한 사람의 진단 결과
 
   // 번들에 실제로 포함된 에셋 경로. 없는 이미지는 요청하지 않고 바로 타일로 그린다(404 방지).
@@ -2135,35 +2136,153 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     await prefs.setString('current_mood', _currentMood);
   }
 
+  void _notify(String msg, {bool error = false, int seconds = 3}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: TextStyle(
+            color: error ? Colors.white : _theme.accent,
+            fontFamily: 'Jua',
+            fontFamilyFallback: const [kFullJuaFamily],
+            fontSize: 14,
+          ),
+        ),
+        duration: Duration(seconds: seconds),
+        backgroundColor: error ? Colors.red : _theme.deviceBg,
+      ),
+    );
+  }
+
+  /// 보드를 선명하게 캡처한다. 폰처럼 작은 화면에서도 가로 [targetW]px 이상이 되도록 배율을 올린다.
+  Future<ui.Image?> _captureBoard(double targetW) async {
+    _selectCard(null);
+    await Future.delayed(const Duration(milliseconds: 120));
+    final boundary =
+        _boardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+    final ratio = (targetW / boundary.size.width).clamp(2.0, 5.0).toDouble();
+    return boundary.toImage(pixelRatio: ratio);
+  }
+
+  /// 무드 색 배경 + 2027 제목 + 둥근 글로우 프레임에 담긴 고해상도 보드 이미지
+  Future<Uint8List?> _renderBoardPng() async {
+    await ensureFullJuaLoaded();
+    final board = await _captureBoard(1500);
+    if (board == null) return null;
+    final t = _theme;
+    final bw = board.width.toDouble(), bh = board.height.toDouble();
+    final m = bw * 0.06; // 바깥 여백
+    final head = bw * 0.19; // 제목 영역
+    final w = bw + m * 2, h = bh + m * 2 + head;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(w / 2, 0),
+          Offset(w / 2, h),
+          [t.deviceBorder, t.deviceBg, t.deviceBg2],
+          [0.0, 0.25, 1.0],
+        ),
+    );
+    final rng = Random(5);
+    for (var i = 0; i < 40; i++) {
+      canvas.drawCircle(
+        Offset(rng.nextDouble() * w, rng.nextDouble() * h),
+        w * (0.0012 + rng.nextDouble() * 0.0025),
+        Paint()
+          ..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(
+            0.10 + rng.nextDouble() * 0.25,
+          ),
+      );
+    }
+    void title(String text, double y, double size, Color color, {List<Shadow>? shadows}) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: color,
+            fontSize: size,
+            fontFamily: 'PressStart2P',
+            letterSpacing: size * 0.12,
+            shadows: shadows,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset((w - tp.width) / 2, y));
+    }
+    title('2027', m * 0.7, head * 0.4, t.accent,
+        shadows: [Shadow(color: t.glowColor, blurRadius: head * 0.3)]);
+    title('VISION BOARD', m * 0.7 + head * 0.5, head * 0.19, t.textPrimary);
+
+    final dst = Rect.fromLTWH(m, m + head, bw, bh);
+    final rr = RRect.fromRectAndRadius(dst, Radius.circular(bw * 0.025));
+    canvas.drawRRect(
+      rr.inflate(bw * 0.006),
+      Paint()
+        ..color = t.glowColor
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, bw * 0.03),
+    );
+    canvas.save();
+    canvas.clipRRect(rr);
+    canvas.drawImageRect(
+      board,
+      Rect.fromLTWH(0, 0, bw, bh),
+      dst,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = bw * 0.004
+        ..color = t.accent,
+    );
+    final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
+    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+    return bd?.buffer.asUint8List();
+  }
+
   Future<void> _exportAsPng() async {
     setState(() => _isExporting = true);
     try {
-      _selectCard(null);
-      await Future.delayed(const Duration(milliseconds: 100));
-      final boundary =
-          _boardKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
-      _downloadBytes(byteData.buffer.asUint8List(), 'vision_board.png');
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved! 🎨', style: TextStyle(color: _theme.accent)),
-            duration: const Duration(seconds: 2),
-            backgroundColor: _theme.deviceBg,
-          ),
-        );
+      final bytes = await _renderBoardPng();
+      if (bytes == null) return;
+      _downloadBytes(bytes, 'vision_board.png');
+      _notify(tr('보드 이미지를 저장했어요 🎨', 'Board image saved 🎨'));
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
+      _notify('Error: $e', error: true);
     } finally {
-      setState(() => _isExporting = false);
+      if (mounted) setState(() => _isExporting = false);
     }
+  }
+
+  /// 기기의 공유 시트(인스타 스토리·카톡 등)로 파일을 보낸다.
+  /// 지원하지 않거나 실패하면 파일로 저장한다. 사용자가 공유를 취소하면 아무것도 하지 않는다.
+  Future<void> _deliverFile(Uint8List bytes, String filename, String mime) async {
+    try {
+      final file = html.File([bytes], filename, {'type': mime});
+      await html.window.navigator.share({
+        'files': [file],
+        'title': tr('나의 2027 비전보드', 'My 2027 vision board'),
+      });
+      return;
+    } catch (e) {
+      if (e.toString().contains('AbortError')) return; // 사용자가 취소
+    }
+    _downloadBytes(bytes, filename);
+    _notify(
+      tr(
+        '이미지를 저장했어요. 저장한 파일을 스토리에 올려 주세요 📲',
+        'Saved. Upload the saved file to your story 📲',
+      ),
+      seconds: 4,
+    );
   }
 
   void _downloadBytes(Uint8List bytes, String filename) {
@@ -2187,17 +2306,11 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // ★ 스토리 export — 보드 캡처를 1080×1920 세로 프레임에 합성
   // 인스타 스토리 공유용
   // ─────────────────────────────────────────────
-  Future<void> _exportStory() async {
-    setState(() => _isExporting = true);
-    try {
+  Future<Uint8List?> _renderStoryPng() async {
+    {
       await ensureFullJuaLoaded(); // 캔버스에 그리는 한글 글자 보장
-      _selectCard(null);
-      await Future.delayed(const Duration(milliseconds: 100));
-      final boundary =
-          _boardKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final board = await boundary.toImage(pixelRatio: 2.0);
+      final board = await _captureBoard(1500); // 980px로 줄여 그리므로 충분히 선명
+      if (board == null) return null;
 
       const w = 1080.0, h = 1920.0;
       final recorder = ui.PictureRecorder();
@@ -2332,29 +2445,153 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       final picture = recorder.endRecording();
       final img = await picture.toImage(w.toInt(), h.toInt());
       final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
-      _downloadBytes(
-        byteData.buffer.asUint8List(),
-        'vision_board_story.png',
-      );
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Story saved! 📲 1080×1920',
-              style: TextStyle(color: _theme.accent),
-            ),
-            duration: const Duration(seconds: 2),
-            backgroundColor: _theme.deviceBg,
-          ),
-        );
+      return byteData?.buffer.asUint8List();
+    }
+  }
+
+  /// 스토리 이미지(9:16) — 공유 시트로 바로 보내거나, 안 되면 저장
+  Future<void> _exportStory() async {
+    setState(() => _isExporting = true);
+    try {
+      final bytes = await _renderStoryPng();
+      if (bytes == null) return;
+      await _deliverFile(bytes, 'vision_board_story.png', 'image/png');
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
+      _notify('Error: $e', error: true);
     } finally {
-      setState(() => _isExporting = false);
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  String _cssHex(Color c) =>
+      '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+  /// 움직이는 스토리 — 스토리 이미지에 반짝임과 천천히 다가오는 줌을 넣은 5초 영상.
+  /// (인스타 스토리는 GIF 파일을 움직이는 그림으로 올릴 수 없어서 영상으로 만든다)
+  Future<void> _exportStoryVideo() async {
+    setState(() => _isExporting = true);
+    try {
+      String? mime;
+      for (final c in const [
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm',
+      ]) {
+        if (html.MediaRecorder.isTypeSupported(c)) {
+          mime = c;
+          break;
+        }
+      }
+      if (mime == null) {
+        _notify(
+          tr('이 브라우저는 영상 저장을 지원하지 않아요. 스토리 이미지를 이용해 주세요.',
+              'This browser cannot record video. Please use the story image.'),
+          error: true,
+        );
+        return;
+      }
+      final png = await _renderStoryPng();
+      html.window.console.log('[video] story png ready ${png?.length}');
+      if (png == null) return;
+      _notify(tr('영상을 만드는 중이에요… 5초만 기다려 주세요 🎬', 'Making your video… about 5 seconds 🎬'),
+          seconds: 6);
+
+      final url = html.Url.createObjectUrlFromBlob(html.Blob([png], 'image/png'));
+      final img = html.ImageElement(src: url);
+      await img.onLoad.first.timeout(const Duration(seconds: 10));
+      html.window.console.log('[video] image loaded');
+      const cw = 720, ch = 1280;
+      final canvas = html.CanvasElement(width: cw, height: ch);
+      final ctx = canvas.context2D;
+      final rec = html.MediaRecorder(canvas.captureStream(30), {
+        'mimeType': mime,
+        'videoBitsPerSecond': 4000000,
+      });
+      final chunks = <html.Blob>[];
+      rec.addEventListener('dataavailable', (e) {
+        final d = (e as html.BlobEvent).data;
+        if (d != null && d.size > 0) chunks.add(d);
+      });
+      final stopped = Completer<void>();
+      rec.addEventListener('stop', (_) {
+        if (!stopped.isCompleted) stopped.complete();
+      });
+
+      final rng = Random(11);
+      final stars = [
+        for (var i = 0; i < 46; i++)
+          (
+            x: rng.nextDouble() * cw,
+            y: rng.nextDouble() * ch,
+            r: 2.0 + rng.nextDouble() * 5,
+            ph: rng.nextDouble() * 6.28,
+            sp: 1.5 + rng.nextDouble() * 2.5,
+          ),
+      ];
+      final spark = _cssHex(_theme.accent);
+      const totalMs = 5000;
+      final sw = Stopwatch()..start();
+      final finished = Completer<void>();
+      void frame(num _) {
+       try {
+        final t = sw.elapsedMilliseconds;
+        final p = (t / totalMs).clamp(0.0, 1.0);
+        final zoom = 1.0 + 0.045 * p; // 천천히 다가오는 줌
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.translate(cw / 2, ch / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-cw / 2, -ch / 2);
+        ctx.drawImageScaled(img, 0, 0, cw, ch);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (final s in stars) {
+          final a = max(0.0, sin(t / 1000 * s.sp + s.ph));
+          if (a < 0.05) continue;
+          ctx.globalAlpha = a * 0.9;
+          ctx.fillStyle = (s.r > 4) ? '#ffffff' : spark;
+          // 십자 반짝이
+          ctx.fillRect(s.x - s.r, s.y - s.r * 0.18, s.r * 2, s.r * 0.36);
+          ctx.fillRect(s.x - s.r * 0.18, s.y - s.r, s.r * 0.36, s.r * 2);
+        }
+        ctx.globalAlpha = 1;
+        if (t < totalMs) {
+          html.window.requestAnimationFrame(frame);
+        } else if (!finished.isCompleted) {
+          finished.complete();
+        }
+       } catch (err) {
+        html.window.console.log('[video] frame error $err');
+        if (!finished.isCompleted) finished.completeError(err);
+       }
+      }
+
+      rec.start();
+      html.window.console.log('[video] recording');
+      html.window.requestAnimationFrame(frame);
+      await finished.future.timeout(const Duration(seconds: 20));
+      rec.stop();
+      await stopped.future.timeout(const Duration(seconds: 10));
+      html.window.console.log('[video] stopped, chunks ${chunks.length}');
+      html.Url.revokeObjectUrl(url);
+
+      final type = mime.split(';').first;
+      final blob = html.Blob(chunks, type);
+      final reader = html.FileReader()..readAsArrayBuffer(blob);
+      await reader.onLoadEnd.first.timeout(const Duration(seconds: 10));
+      html.window.console.log('[video] blob size ${blob.size}');
+      final res = reader.result;
+      final Uint8List bytes = res is Uint8List
+          ? res
+          : Uint8List.view(res as ByteBuffer);
+      final ext = type.contains('mp4') ? 'mp4' : 'webm';
+      await _deliverFile(bytes, 'vision_board_story.$ext', type);
+    } catch (e) {
+      html.window.console.log('[video] error $e');
+      _notify('Error: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 
@@ -2606,10 +2843,11 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       if (_myResultMood != null) 'r': _myResultMood,
       'bg': background.toJson()..remove('imageBase64'),
       'c': [
+        // 내 사진(base64)은 링크 길이 제한 때문에 담지 않고, 빈 사진 칸으로 자리만 남긴다
         for (final c in cards)
-          if (c.imageBase64 == null)
-            {
-              if (c.imageUrl != null) 'u': c.imageUrl,
+          {
+              // 사진 카드는 'u' 가 있어야 사진 칸으로 읽힌다 (내 사진은 빈 값 → 빈 사진 칸)
+              if (c.imageBase64 != null) 'u': '' else if (c.imageUrl != null) 'u': c.imageUrl,
               if (c.text != null) 't': c.text,
               'x': _r4(c.xRatio),
               'y': _r4(c.yRatio),
@@ -2662,6 +2900,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         _currentMood = mood;
         _sharedResultMood = payload['r'];
         _isSharedView = true;
+        _sharedBannerOpen = true;
         cards = loaded;
         if (bgJson is Map<String, dynamic>)
           background = BoardBackground.fromJson(bgJson);
@@ -2669,6 +2908,10 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       });
       _initFloatOffsets();
       _updateFloatSpeed();
+      // 보드를 가리지 않도록 몇 초 뒤 배너를 작은 버튼으로 접는다
+      Future.delayed(const Duration(seconds: 6), () {
+        if (mounted && _isSharedView) setState(() => _sharedBannerOpen = false);
+      });
       return true;
     } catch (_) {
       return false;
@@ -2678,28 +2921,21 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Future<void> _shareBoard() async {
     final loc = html.window.location;
     final link = '${loc.origin}${loc.pathname}#b=${_encodeBoard()}';
+    final hasPhotos = cards.any((c) => c.imageBase64 != null);
     try {
       await html.window.navigator.clipboard?.writeText(link);
       _savePulseController.forward(from: 0);
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'LINK COPIED 🔗 send it to a friend',
-              style: TextStyle(color: _theme.accent, fontFamily: 'SpaceMono'),
-            ),
-            duration: const Duration(seconds: 2),
-            backgroundColor: _theme.screenBorder,
-          ),
-        );
+      _notify(
+        hasPhotos
+            ? tr(
+                '링크를 복사했어요 🔗 내 사진은 링크에 담을 수 없어서 친구에겐 빈 사진 칸으로 보여요. 사진까지 보여주려면 MENU › 내보내기 › 스토리 이미지를 써 주세요.',
+                'Link copied 🔗 Your own photos cannot travel in a link, so friends see empty photo slots. To show the photos, use MENU › Export › Story image.',
+              )
+            : tr('링크를 복사했어요 🔗 친구에게 보내 보세요', 'Link copied 🔗 send it to a friend'),
+        seconds: hasPhotos ? 7 : 3,
+      );
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Clipboard error: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+      _notify('Clipboard error: $e', error: true);
     }
   }
 
@@ -2934,7 +3170,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     if (bytes == null) return null;
     final prep = await _prepPhoto(bytes);
     if (prep == null) {
-      _toast(tr('이 사진은 열 수 없어요. JPG나 PNG로 시도해 주세요.', "Can't open this photo. Try a JPG or PNG."));
+      _notify(tr('이 사진은 열 수 없어요. JPG나 PNG로 시도해 주세요.', "Can't open this photo. Try a JPG or PNG."));
     }
     return prep;
   }
@@ -3652,6 +3888,33 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // ─────────────────────────────────────────────
   Widget _buildSharedBanner() {
     final t = _theme;
+    if (!_sharedBannerOpen) {
+      // 접힌 상태: 보드를 가리지 않는 작은 버튼 (누르면 내 보드 만들기)
+      return Positioned(
+        top: 8,
+        right: 8,
+        child: GestureDetector(
+          onTap: _exitSharedView,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.7),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: t.accent.withOpacity(0.8)),
+            ),
+            child: Text(
+              tr('나도 만들기 ▸', 'MAKE MINE ▸'),
+              style: TextStyle(
+                fontFamily: 'Jua',
+                fontFamilyFallback: const [kFullJuaFamily],
+                fontSize: 13,
+                color: t.accent,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final sharedMood = diagMoods[_sharedResultMood];
     final sharedLabel = sharedMood == null ? null : sharedMood.title;
     final compat = (_myResultMood != null && _sharedResultMood != null)
@@ -3698,14 +3961,39 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                 ),
               ],
               const SizedBox(height: 8),
-              GameButton3D(
-                label: tr('나도 만들기 ▸', 'MAKE MINE ▸'),
-                onTap: _exitSharedView,
-                width: 110,
-                height: 30,
-                theme: t,
-                fontSize: 9,
-                isActive: true,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GameButton3D(
+                    label: tr('나도 만들기 ▸', 'MAKE MINE ▸'),
+                    onTap: _exitSharedView,
+                    width: 110,
+                    height: 30,
+                    theme: t,
+                    fontSize: 9,
+                    isActive: true,
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => setState(() => _sharedBannerOpen = false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: t.textSecondary.withOpacity(0.6)),
+                      ),
+                      child: Text(
+                        tr('닫기', 'Close'),
+                        style: TextStyle(
+                          fontFamily: 'Jua',
+                          fontFamilyFallback: const [kFullJuaFamily],
+                          fontSize: 12,
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -4278,13 +4566,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       (
         icon: Icons.ios_share_sharp,
         label: tr('내보내기', 'EXPORT'),
-        help: tr('보드를 이미지로 저장해요. 인스타 스토리용(9:16)도 있어요.', 'Save the board as an image, including a 9:16 story size.'),
+        help: tr('스토리용 이미지(9:16)와 움직이는 영상, 고화질 보드 이미지를 만들어요.', 'Make a 9:16 story image, an animated video, or a high-res board image.'),
         onTap: _showExportSheet,
       ),
       (
         icon: Icons.share_sharp,
         label: tr('공유', 'SHARE'),
-        help: tr('내 보드 링크를 복사해서 친구에게 보내요.', 'Copy a link to your board and send it to a friend.'),
+        help: tr('내 보드 링크를 복사해요. 내 사진은 링크에 담기지 않아요 (사진은 내보내기로).', 'Copy a link to your board. Your own photos do not travel in links (use Export).'),
         onTap: _shareBoard,
       ),
       (
@@ -4699,16 +4987,22 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   Future<void> _showExportSheet() => _showChoiceSheet('EXPORT', [
     (
-      icon: Icons.image_sharp,
-      label: tr('보드 이미지 (PNG)', 'Board image (PNG)'),
-      sub: tr('지금 보드를 그대로 저장해요', 'Save the board as it looks now'),
-      onTap: _exportAsPng,
+      icon: Icons.smartphone_sharp,
+      label: tr('스토리 이미지 (9:16)', 'Story image (9:16)'),
+      sub: tr('인스타 스토리에 바로 올릴 수 있어요. 휴대폰에선 공유 창이 열려요', 'Ready for Instagram stories. Opens the share sheet on phones'),
+      onTap: _exportStory,
     ),
     (
-      icon: Icons.smartphone_sharp,
-      label: tr('스토리용 9:16', 'Story image 9:16'),
-      sub: tr('인스타 스토리에 맞춰 세로로 저장해요', 'Vertical frame for Instagram stories'),
-      onTap: _exportStory,
+      icon: Icons.movie_creation_outlined,
+      label: tr('움직이는 스토리 (영상)', 'Animated story (video)'),
+      sub: tr('반짝이는 5초 영상이에요. GIF 대신 영상이라 스토리에 올릴 수 있어요', 'A sparkling 5-second video. Works in stories, unlike GIF'),
+      onTap: _exportStoryVideo,
+    ),
+    (
+      icon: Icons.image_sharp,
+      label: tr('보드 이미지 (PNG)', 'Board image (PNG)'),
+      sub: tr('고화질 보드를 2027 프레임에 담아 저장해요', 'Save a high-resolution board in a 2027 frame'),
+      onTap: _exportAsPng,
     ),
   ]);
 
