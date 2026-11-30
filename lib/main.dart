@@ -2218,6 +2218,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                tr('저장하기: 이 기기에 파일로 저장해요\n공유하기: 인스타·카톡 등으로 바로 보내요 (공유가 안 되는 기기에선 저장돼요)',
+                    'Save: keeps the file on this device\nShare: sends it to Instagram, chat apps and more (saves instead if sharing is unavailable)'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Jua', fontFamilyFallback: const [kFullJuaFamily], fontSize: 11.5, height: 1.45, color: t.textSecondary),
+              ),
             ],
           ),
         ),
@@ -2264,7 +2271,11 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       btn(tr('저장하기', 'Save'), '#fff', '#111', () => _downloadBytes(bytes, 'vision_board_story.$ext')),
       btn(tr('공유하기', 'Share'), accent, dark, () => _deliverFile(bytes, 'vision_board_story.$ext', type)),
     ]);
-    overlay.children.addAll([title, video, row]);
+    final note = html.DivElement()
+      ..text = tr('저장하기: 이 기기에 저장 · 공유하기: 인스타·카톡 등으로 바로 보내기 (안 되는 기기에선 저장돼요)',
+          'Save: keep on this device · Share: send to Instagram, chat apps… (saves instead if unavailable)')
+      ..style.cssText = 'color:#bbb;font-size:12px;text-align:center;max-width:420px;line-height:1.45;';
+    overlay.children.addAll([title, video, row, note]);
     html.document.body!.append(overlay);
   }
 
@@ -2434,7 +2445,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     } catch (_) {}
 
     final sc = story ? 1.0 : 1.5; // 보드 이미지는 1.5배 고해상도
-    final board = await _captureBoard(story ? 1400 : 980 * sc);
+    final board = await _captureBoard(story ? 1400 : 1020 * sc);
     if (board == null) return null;
     final t = _theme;
     final dm = diagMoods[_currentMood];
@@ -2452,39 +2463,60 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
     final days = DateTime(2027, 1, 1).difference(DateTime.now()).inDays;
     final glow = [Shadow(color: t.glowColor, blurRadius: 36)];
-    final p2027 = tp('2027', spaced(st.latin(112, t.accent, st.frame == 1 ? null : glow), 112));
-    final pVB = tp('VISION BOARD', spaced(st.latin(42, t.textPrimary, null), 42));
-    final pDay = tp(
-      days >= 0 ? tr('2027년까지  D-$days', '2027 in  D-$days') : tr('2027, 시작!', '2027 is here'),
-      st.ko(28, t.textSecondary, null),
-    );
-    final headH = p2027.height + 2 + pVB.height + 10 + pDay.height;
+    final dayText = days >= 0 ? tr('2027년까지  D-$days', '2027 in  D-$days') : tr('2027, 시작!', '2027 is here');
 
+    // 글자 크기 배율 k 로 머리말·설명 문구를 다시 만들 수 있게 한다.
+    late TextPainter p2027, pVB, pDay;
     TextPainter? pLabel, pTitle, pTag, pDesc, pTags;
-    var blockH = 0.0;
-    if (dm != null) {
-      pLabel = tp(tr('나의 2027 무드', 'MY 2027 MOOD'), st.ko(26, t.textSecondary, null));
-      pTitle = tp(dm.title, st.ko(84, t.accent, FontWeight.w700).copyWith(shadows: st.frame == 1 ? null : glow));
-      pTag = tp(dm.tag, st.ko(31, t.textPrimary, FontWeight.w700));
-      pDesc = tp(dm.desc, st.ko(30, t.textPrimary.withOpacity(.88), null), height: 1.4);
-      pTags = tp(dm.keywords.join('   '), st.ko(28, t.accent, null));
-      blockH = pLabel.height + 4 + pTitle.height + 2 + pTag.height + 14 + pDesc.height + 12 + pTags.height;
+    var headH = 0.0, blockH = 0.0;
+    void build(double k) {
+      p2027 = tp('2027', spaced(st.latin(112 * k, t.accent, st.frame == 1 ? null : glow), 112 * k), maxW: 1000);
+      pVB = tp('VISION BOARD', spaced(st.latin(42 * k, t.textPrimary, null), 42 * k), maxW: 1000);
+      pDay = tp(dayText, st.ko(28 * k, t.textSecondary, null));
+      headH = p2027.height + 2 * k + pVB.height + 10 * k + pDay.height;
+      if (dm != null) {
+        pLabel = tp(tr('나의 2027 무드', 'MY 2027 MOOD'), st.ko(26 * k, t.textSecondary, null));
+        pTitle = tp(dm.title, st.ko(84 * k, t.accent, FontWeight.w700).copyWith(shadows: st.frame == 1 ? null : glow));
+        pTag = tp(dm.tag, st.ko(31 * k, t.textPrimary, FontWeight.w700));
+        pDesc = tp(dm.desc, st.ko(30 * k, t.textPrimary.withOpacity(.88), null), height: 1.4);
+        pTags = tp(dm.keywords.join('   '), st.ko(28 * k, t.accent, null));
+        blockH = pLabel!.height + 4 * k + pTitle!.height + 2 * k + pTag!.height + 14 * k + pDesc!.height + 12 * k + pTags!.height;
+      }
     }
-    const margin = 64.0, gapA = 46.0, gapB = 54.0;
-    final fixed = headH + gapA + (dm == null ? 0 : gapB + blockH);
-    double imgW = 980, imgH = imgW / aspect, canvasH, top;
+
+    const margin = 56.0;
+    var k = 1.0;
+    build(k);
+    double fixedAt() => headH + 46 * k + (dm == null ? 0 : 54 * k + blockH);
+    double imgW = 1020, imgH = imgW / aspect, canvasH, top, spare = 0;
     if (story) {
       canvasH = 1920;
-      final maxImgH = canvasH - margin * 2 - fixed;
-      if (imgH > maxImgH) {
-        imgH = maxImgH;
-        imgW = imgH * aspect;
+      final avail = canvasH - margin * 2;
+      if (imgH + fixedAt() > avail) {
+        // 세로로 긴 보드: 글자를 조금 줄여서 보드를 최대한 크게
+        k = 0.9;
+        build(k);
+        final maxImgH = avail - fixedAt();
+        if (imgH > maxImgH) {
+          imgH = maxImgH;
+          imgW = imgH * aspect;
+        }
+      } else {
+        // 가로로 넓은 보드(컴퓨터): 글자를 키워서 위아래 빈 곳을 채운다
+        k = ((avail - imgH) / fixedAt()).clamp(1.0, 1.5);
+        build(k);
+        while (k > 1.0 && imgH + fixedAt() > avail) {
+          k -= 0.05;
+          build(k);
+        }
       }
-      top = (canvasH - (fixed + imgH)) / 2;
+      spare = max(0.0, avail - (fixedAt() + imgH));
+      top = margin + spare * 0.2;
     } else {
-      canvasH = margin * 2 + fixed + imgH;
+      canvasH = margin * 2 + fixedAt() + imgH;
       top = margin;
     }
+    final gapAx = 46 * k + spare * 0.3, gapBx = 54 * k + spare * 0.3;
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w * sc, canvasH * sc))..scale(sc, sc);
@@ -2555,14 +2587,18 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         }
     }
 
+    // 아주 큰 연한 "2027" 워터마크 — 보드 뒤 빈 곳을 은은하게 채운다
+    final wm = tp('2027', st.latin(430, t.accent.withOpacity(0.055), null).copyWith(letterSpacing: 8), maxW: 1400);
+    wm.paint(canvas, Offset((w - wm.width) / 2, canvasH * 0.5 - wm.height / 2));
+
     // 머리말
     var y = top;
     p2027.paint(canvas, Offset((w - p2027.width) / 2, y));
-    y += p2027.height + 2;
+    y += p2027.height + 2 * k;
     pVB.paint(canvas, Offset((w - pVB.width) / 2, y));
-    y += pVB.height + 10;
+    y += pVB.height + 10 * k;
     pDay.paint(canvas, Offset((w - pDay.width) / 2, y));
-    y += pDay.height + gapA;
+    y += pDay.height + gapAx;
 
     // 보드 + 무드별 테두리
     final dst = Rect.fromLTWH((w - imgW) / 2, y, imgW, imgH);
@@ -2616,13 +2652,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       default: // 네온
         canvas.drawRRect(rr, stroke..strokeWidth = 3.5);
     }
-    y += imgH + gapB;
+    y += imgH + gapBx;
 
     // 무드 설명 (이름 · 유형 · 설명 · 해시태그)
     if (dm != null) {
       for (final p in [pLabel!, pTitle!, pTag!, pDesc!, pTags!]) {
         p.paint(canvas, Offset((w - p.width) / 2, y));
-        y += p.height + (identical(p, pLabel) ? 4 : identical(p, pTitle) ? 2 : identical(p, pTag) ? 14 : identical(p, pDesc) ? 12 : 0);
+        y += p.height + k * (identical(p, pLabel) ? 4 : identical(p, pTitle) ? 2 : identical(p, pTag) ? 14 : identical(p, pDesc) ? 12 : 0);
       }
     }
     final img = await recorder.endRecording().toImage((w * sc).round(), (canvasH * sc).round());
@@ -3036,33 +3072,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   double _r4(double v) => (v * 10000).roundToDouble() / 10000;
 
-  String _encodeBoard() {
-    final payload = {
-      'v': 1,
-      'm': _currentMood,
-      if (_myResultMood != null) 'r': _myResultMood,
-      'bg': background.toJson()..remove('imageBase64'),
-      'c': [
-        // 내 사진(base64)은 링크 길이 제한 때문에 담지 않고, 빈 사진 칸으로 자리만 남긴다
-        for (final c in cards)
-          {
-              // 사진 카드는 'u' 가 있어야 사진 칸으로 읽힌다 (내 사진은 빈 값 → 빈 사진 칸)
-              if (c.imageBase64 != null) 'u': '' else if (c.imageUrl != null) 'u': c.imageUrl,
-              if (c.text != null) 't': c.text,
-              'x': _r4(c.xRatio),
-              'y': _r4(c.yRatio),
-              'w': _r4(c.widthRatio),
-              'h': _r4(c.heightRatio),
-              'o': _r4(c.rotation),
-              's': c.style.index,
-              'p': c.paperColor,
-              'k': c.textColor,
-            },
-      ],
-    };
-    return base64UrlEncode(utf8.encode(jsonEncode(payload)));
-  }
-
   bool _loadFromHash() {
     final live = html.window.location.hash;
     final hash = live.startsWith('#b=') ? live : initialUrlHash;
@@ -3115,27 +3124,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       return true;
     } catch (_) {
       return false;
-    }
-  }
-
-  Future<void> _shareBoard() async {
-    final loc = html.window.location;
-    final link = '${loc.origin}${loc.pathname}#b=${_encodeBoard()}';
-    final hasPhotos = cards.any((c) => c.imageBase64 != null);
-    try {
-      await html.window.navigator.clipboard?.writeText(link);
-      _savePulseController.forward(from: 0);
-      _notify(
-        hasPhotos
-            ? tr(
-                '링크를 복사했어요 🔗 내 사진은 링크에 담을 수 없어서 친구에겐 빈 사진 칸으로 보여요. 사진까지 보여주려면 MENU › 내보내기 › 스토리 이미지를 써 주세요.',
-                'Link copied 🔗 Your own photos cannot travel in a link, so friends see empty photo slots. To show the photos, use MENU › Export › Story image.',
-              )
-            : tr('링크를 복사했어요 🔗 친구에게 보내 보세요', 'Link copied 🔗 send it to a friend'),
-        seconds: hasPhotos ? 7 : 3,
-      );
-    } catch (e) {
-      _notify('Clipboard error: $e', error: true);
     }
   }
 
@@ -3527,8 +3515,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               final prefs = await SharedPreferences.getInstance();
               await prefs.remove('board_cards');
               await prefs.remove('board_background');
+              // "처음부터" — 퀴즈 기록도 지워서 처음 쓰는 사람과 같은 화면으로 돌아간다
+              await prefs.remove('quiz_done');
+              await prefs.remove('quiz_result');
+              await prefs.remove('quiz_scores');
               _selectCard(null);
               setState(() {
+                _quizDone = false;
+                _myResultMood = null;
                 cards = [];
                 _animStarted = false;
                 background = BoardBackground();
@@ -4833,14 +4827,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       (
         icon: Icons.ios_share_sharp,
         label: tr('내보내기', 'EXPORT'),
-        help: tr('스토리용 이미지(9:16)와 움직이는 영상, 고화질 보드 이미지를 만들어요.', 'Make a 9:16 story image, an animated video, or a high-res board image.'),
+        help: tr('스토리용 이미지(9:16), 움직이는 스토리 영상, 고화질 보드 이미지를 만들어 저장하거나 공유해요.', 'Make a 9:16 story image, an animated story video or a high-res board image, then save or share it.'),
         onTap: _showExportSheet,
-      ),
-      (
-        icon: Icons.share_sharp,
-        label: tr('친구 초대', 'INVITE'),
-        help: tr('내 보드 링크를 복사해서 친구에게 보내요. 친구는 \'나도 만들기\'로 바로 시작할 수 있어요. 사진은 빈 칸으로 보이니 사진 공유는 내보내기를 써요.', 'Copy a link to send a friend, who can tap "Make mine" to start. Photos show as empty slots, so share photos from Export.'),
-        onTap: _shareBoard,
       ),
       (
         icon: Icons.restart_alt_sharp,
@@ -5257,13 +5245,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     (
       icon: Icons.smartphone_sharp,
       label: tr('스토리 이미지 (9:16)', 'Story image (9:16)'),
-      sub: tr('인스타 스토리에 바로 올릴 수 있어요. 휴대폰에선 공유 창이 열려요', 'Ready for Instagram stories. Opens the share sheet on phones'),
+      sub: tr('인스타 스토리에 딱 맞는 세로 이미지예요. 저장하거나 바로 공유해 보세요', 'A vertical image made for Instagram stories. Save it or share it right away'),
       onTap: _exportStory,
     ),
     (
       icon: Icons.movie_creation_outlined,
       label: tr('움직이는 스토리 (영상)', 'Animated story (video)'),
-      sub: tr('반짝이는 5초 영상이에요. GIF 대신 영상이라 스토리에 올릴 수 있어요', 'A sparkling 5-second video. Works in stories, unlike GIF'),
+      sub: tr('반짝이는 5초 영상이에요. 스토리에 자유롭게 공유해 보세요', 'A sparkling 5-second video. Share it freely on your story'),
       onTap: _exportStoryVideo,
     ),
     (
