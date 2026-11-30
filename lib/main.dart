@@ -2081,6 +2081,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Future<void> _loadBoard() async {
     final prefs = await SharedPreferences.getInstance();
     _myResultMood = prefs.getString('quiz_result');
+    _quizDone = prefs.getBool('quiz_done') ?? false;
     final savedLang = prefs.getString('lang');
     if (savedLang == 'en' || savedLang == 'ko') appLang.value = savedLang!;
 
@@ -2153,60 +2154,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         backgroundColor: error ? Colors.red : _theme.deviceBg,
       ),
     );
-  }
-
-  /// 이미지 머리말 — 무드 칩(이름 · 유형)과 한 줄 문구. 보드 아래가 아니라 위쪽에 둔다.
-  /// [u] 는 1080 폭 기준 배율.
-  void _paintMoodHeader(Canvas canvas, double w, double chipY, double quoteY, double u) {
-    final t = _theme;
-    final dm = diagMoods[_currentMood];
-    TextPainter tp(String text, double size, Color color, {FontWeight weight = FontWeight.normal, double maxW = 900}) {
-      return TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            color: color,
-            fontSize: size,
-            fontFamily: 'Jua',
-            fontFamilyFallback: const [kFullJuaFamily],
-            fontWeight: weight,
-            height: 1.25,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: maxW * u);
-    }
-
-    if (dm != null) {
-      final p = tp('${dm.title}  ·  ${dm.tag}', 29 * u, t.textPrimary);
-      final padX = 30 * u, padY = 13 * u;
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH((w - p.width) / 2 - padX, chipY, p.width + padX * 2, p.height + padY * 2),
-        Radius.circular(40 * u),
-      );
-      canvas.drawRRect(rect, Paint()..color = t.accent.withOpacity(0.16));
-      canvas.drawRRect(
-        rect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5 * u
-          ..color = t.accent,
-      );
-      p.paint(canvas, Offset((w - p.width) / 2, chipY + padY));
-    }
-    // 보드 안에 내가 쓴 짧은 글귀가 있으면 그걸, 없으면 무드에 맞는 영어 문구를
-    String? phrase;
-    for (final c in cards) {
-      final s = c.text?.trim();
-      if (s != null && s.isNotEmpty && s.length <= 30) {
-        phrase = s;
-        break;
-      }
-    }
-    phrase ??= (_suggestionSets[_currentMood]?['en'] ?? const ['Make it happen']).first;
-    final q = tp('—  $phrase  —', 32 * u, t.accent, maxW: 860);
-    q.paint(canvas, Offset((w - q.width) / 2, quoteY));
   }
 
   /// PNG 바이트에서 가로×세로를 읽는다.
@@ -2334,88 +2281,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     return boundary.toImage(pixelRatio: ratio);
   }
 
-  /// 무드 색 배경 + 2027 제목 + 무드 칩 + 한 줄 문구 + 둥근 글로우 프레임에 담긴 고해상도 보드 이미지
-  Future<Uint8List?> _renderBoardPng() async {
-    await ensureFullJuaLoaded();
-    final board = await _captureBoard(1500);
-    if (board == null) return null;
-    final t = _theme;
-    final bw = board.width.toDouble(), bh = board.height.toDouble();
-    final u = bw / 1000; // 1000 폭 기준 배율
-    final m = 34 * u; // 좌우·아래 여백
-    final head = 270 * u; // 머리말 영역
-    final w = bw + m * 2, h = head + bh + m;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(w / 2, 0),
-          Offset(w / 2, h),
-          [t.deviceBorder, t.deviceBg, t.deviceBg2],
-          [0.0, 0.25, 1.0],
-        ),
-    );
-    final rng = Random(5);
-    for (var i = 0; i < 46; i++) {
-      canvas.drawCircle(
-        Offset(rng.nextDouble() * w, rng.nextDouble() * h),
-        u * (1.4 + rng.nextDouble() * 3.4),
-        Paint()
-          ..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(
-            0.10 + rng.nextDouble() * 0.25,
-          ),
-      );
-    }
-    void title(String text, double y, double size, Color color, {List<Shadow>? shadows}) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            color: color,
-            fontSize: size,
-            fontFamily: 'PressStart2P',
-            letterSpacing: size * 0.12,
-            shadows: shadows,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset((w - tp.width) / 2, y));
-    }
-
-    title('2027 VISION BOARD', 46 * u, 50 * u, t.accent, shadows: [Shadow(color: t.glowColor, blurRadius: 30 * u)]);
-    _paintMoodHeader(canvas, w, 130 * u, 204 * u, u);
-
-    final dst = Rect.fromLTWH(m, head, bw, bh);
-    final rr = RRect.fromRectAndRadius(dst, Radius.circular(bw * 0.025));
-    canvas.drawRRect(
-      rr.inflate(bw * 0.006),
-      Paint()
-        ..color = t.glowColor
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, bw * 0.03),
-    );
-    canvas.save();
-    canvas.clipRRect(rr);
-    canvas.drawImageRect(
-      board,
-      Rect.fromLTWH(0, 0, bw, bh),
-      dst,
-      Paint()..filterQuality = FilterQuality.high,
-    );
-    canvas.restore();
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = bw * 0.004
-        ..color = t.accent,
-    );
-    final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
-    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-    return bd?.buffer.asUint8List();
-  }
+  Future<Uint8List?> _renderBoardPng() => _composeShareImage(story: false);
 
   Future<void> _exportAsPng() async {
     setState(() => _isExporting = true);
@@ -2481,148 +2347,287 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // ★ 스토리 export — 보드 캡처를 1080×1920 세로 프레임에 합성
   // 인스타 스토리 공유용
   // ─────────────────────────────────────────────
-  Future<Uint8List?> _renderStoryPng() async {
-    {
-      await ensureFullJuaLoaded(); // 캔버스에 그리는 한글 글자 보장
-      final board = await _captureBoard(1500); // 980px로 줄여 그리므로 충분히 선명
-      if (board == null) return null;
+  Future<Uint8List?> _renderStoryPng() => _composeShareImage(story: true);
 
-      const w = 1080.0, h = 1920.0;
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
-      final t = _theme;
-
-      // 무드 그라디언트 배경
-      canvas.drawRect(
-        const Rect.fromLTWH(0, 0, w, h),
-        Paint()
-          ..shader = ui.Gradient.linear(const Offset(w / 2, 0), const Offset(
-            w / 2,
-            h,
-          ), [t.deviceBorder, t.deviceBg, t.deviceBg2], [0.0, 0.2, 1.0]),
-      );
-
-      double drawCenteredText(
-        String text,
-        double y, {
-        double size = 32,
-        Color? color,
-        FontWeight weight = FontWeight.bold,
-        double letterSpacing = 3,
-        List<Shadow>? shadows,
-        String fam = 'SpaceMono',
-      }) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: text,
-            style: TextStyle(
-              color: color ?? t.textPrimary,
-              fontSize: size,
-              fontFamily: fam,
-              fontWeight: weight,
-              letterSpacing: letterSpacing,
-              height: 1.5,
-              shadows: shadows,
-              fontFamilyFallback: const [kFullJuaFamily],
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-          textAlign: TextAlign.center,
-        )..layout(maxWidth: w - 100);
-        tp.paint(canvas, Offset((w - tp.width) / 2, y));
-        return y + tp.height;
-      }
-
-      // 별 장식 — 휑한 여백을 채운다 (시드 고정이라 항상 같은 모양)
-      final starRng = Random(7);
-      for (var s = 0; s < 70; s++) {
-        final sx = starRng.nextDouble() * w;
-        final sy = starRng.nextDouble() * h;
-        final sr = 1.5 + starRng.nextDouble() * 3.5;
-        canvas.drawCircle(
-          Offset(sx, sy),
-          sr,
-          Paint()
-            ..color = (s.isEven ? t.accent : t.textPrimary).withOpacity(
-              0.10 + starRng.nextDouble() * 0.28,
-            ),
+  // ─────────────────────────────────────────────
+  // ★ 내보내기 이미지 — 무드마다 다른 글꼴·배경·테두리
+  // 구성: 머리말(2027 · VISION BOARD · D-day) → 큰 보드 → 무드 설명(이름·유형·설명·해시태그)
+  // ─────────────────────────────────────────────
+  _ExportStyle _exportStyleFor(String mood) {
+    TextStyle fb(TextStyle s) => s.copyWith(fontFamilyFallback: const [kFullJuaFamily]);
+    switch (mood) {
+      case 'manifestation': // 개척자 — 굵은 세리프 + 금빛 이중 테두리
+        return _ExportStyle(
+          latin: (s, c, sh) => fb(GoogleFonts.playfairDisplay(fontSize: s, color: c, fontWeight: FontWeight.w900, shadows: sh)),
+          ko: (s, c, w) => fb(GoogleFonts.blackHanSans(fontSize: s, color: c)),
+          latinSpacing: 0.05,
+          frame: 0,
+          bg: 0,
         );
+      case 'soft_life': // 관찰자 — 가는 이탤릭 세리프 + 은은한 보케
+        return _ExportStyle(
+          latin: (s, c, sh) => fb(GoogleFonts.cormorantGaramond(fontSize: s, color: c, fontWeight: FontWeight.w600, fontStyle: FontStyle.italic, shadows: sh)),
+          ko: (s, c, w) => fb(GoogleFonts.gowunBatang(fontSize: s, color: c, fontWeight: (w != null && w.index >= FontWeight.w700.index) ? FontWeight.w700 : FontWeight.w400)),
+          latinSpacing: 0.04,
+          frame: 1,
+          bg: 1,
+        );
+      case 'that_girl': // 실천가 — 좁고 굵은 산세리프 + 격자·각진 테두리
+        return _ExportStyle(
+          latin: (s, c, sh) => fb(GoogleFonts.bebasNeue(fontSize: s * 1.15, color: c, shadows: sh)),
+          ko: (s, c, w) => fb(GoogleFonts.doHyeon(fontSize: s, color: c)),
+          latinSpacing: 0.12,
+          frame: 2,
+          bg: 2,
+        );
+      case 'wanderlust': // 탐험가 — 타자기체 + 손글씨 + 여행 경로·점선 테두리
+        return _ExportStyle(
+          latin: (s, c, sh) => fb(GoogleFonts.specialElite(fontSize: s * 0.95, color: c, shadows: sh)),
+          ko: (s, c, w) => fb(GoogleFonts.nanumPenScript(fontSize: s < 50 ? s * 1.5 : s * 1.2, color: c)),
+          latinSpacing: 0.05,
+          frame: 4,
+          bg: 4,
+        );
+      default: // 창작자(cyber_dream) — 픽셀 글꼴 + 네온
+        return _ExportStyle(
+          latin: (s, c, sh) => fb(TextStyle(fontFamily: 'PressStart2P', fontSize: s * 0.9, color: c, shadows: sh)),
+          ko: (s, c, w) => fb(GoogleFonts.dotGothic16(fontSize: s, color: c)),
+          latinSpacing: 0.12,
+          frame: 3,
+          bg: 3,
+        );
+    }
+  }
+
+  void _sparkle(Canvas c, Offset o, double r, Paint p) {
+    final path = Path()
+      ..moveTo(o.dx, o.dy - r)
+      ..lineTo(o.dx + r * .2, o.dy - r * .2)
+      ..lineTo(o.dx + r, o.dy)
+      ..lineTo(o.dx + r * .2, o.dy + r * .2)
+      ..lineTo(o.dx, o.dy + r)
+      ..lineTo(o.dx - r * .2, o.dy + r * .2)
+      ..lineTo(o.dx - r, o.dy)
+      ..lineTo(o.dx - r * .2, o.dy - r * .2)
+      ..close();
+    c.drawPath(path, p);
+  }
+
+  void _dashPath(Canvas c, Path path, Paint p, double dash, double gap) {
+    for (final m in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < m.length) {
+        c.drawPath(m.extractPath(d, min(d + dash, m.length)), p);
+        d += dash + gap;
       }
+    }
+  }
 
-      // 헤더 — 2027 + 디데이
-      drawCenteredText(
-        '2027',
-        90,
-        size: 100,
-        color: t.accent,
-        letterSpacing: 8,
-        fam: 'PressStart2P',
-        shadows: [Shadow(color: t.glowColor, blurRadius: 50)],
-      );
-      drawCenteredText(
-        'VISION BOARD',
-        235,
-        size: 40,
-        letterSpacing: 8,
-        fam: 'PressStart2P',
-      );
-      final daysLeft = DateTime(2027, 1, 1).difference(DateTime.now()).inDays;
-      drawCenteredText(
-        daysLeft >= 0
-            ? tr('2027년까지  D-$daysLeft', '2027 in  D-$daysLeft')
-            : tr('2027, 시작!', '2027 is here'),
-        305,
-        size: 26,
-        color: t.textSecondary,
-        weight: FontWeight.normal,
-        letterSpacing: 2,
-        fam: 'Jua',
-      );
-      _paintMoodHeader(canvas, w, 372, 452, 1.0);
+  Future<Uint8List?> _composeShareImage({required bool story}) async {
+    final st = _exportStyleFor(_currentMood);
+    // 처음 쓰는 글꼴은 내려받아야 하므로 미리 요청하고 기다린다 (실패하면 기본 글꼴로 그린다)
+    st.latin(10, Colors.white, null);
+    st.ko(10, Colors.white, null);
+    await ensureFullJuaLoaded();
+    try {
+      await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 12));
+    } catch (_) {}
 
-      // 보드를 남는 세로 공간에 크게, 한가운데로 놓는다 (아래 문구·주소는 넣지 않는다)
-      const contentTop = 545.0, contentBottom = h - 110;
-      const maxImgW = 980.0, maxImgH = contentBottom - contentTop;
-      final aspect = board.width / board.height;
-      double imgW = maxImgW;
-      double imgH = imgW / aspect;
+    final sc = story ? 1.0 : 1.5; // 보드 이미지는 1.5배 고해상도
+    final board = await _captureBoard(story ? 1400 : 980 * sc);
+    if (board == null) return null;
+    final t = _theme;
+    final dm = diagMoods[_currentMood];
+    const w = 1080.0;
+    final aspect = board.width / board.height;
+
+    TextStyle spaced(TextStyle s, double size) => s.copyWith(letterSpacing: size * st.latinSpacing);
+    TextPainter tp(String text, TextStyle style, {double maxW = 920, double height = 1.2}) {
+      return TextPainter(
+        text: TextSpan(text: text, style: style.copyWith(height: height)),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: maxW);
+    }
+
+    final days = DateTime(2027, 1, 1).difference(DateTime.now()).inDays;
+    final glow = [Shadow(color: t.glowColor, blurRadius: 36)];
+    final p2027 = tp('2027', spaced(st.latin(112, t.accent, st.frame == 1 ? null : glow), 112));
+    final pVB = tp('VISION BOARD', spaced(st.latin(42, t.textPrimary, null), 42));
+    final pDay = tp(
+      days >= 0 ? tr('2027년까지  D-$days', '2027 in  D-$days') : tr('2027, 시작!', '2027 is here'),
+      st.ko(28, t.textSecondary, null),
+    );
+    final headH = p2027.height + 2 + pVB.height + 10 + pDay.height;
+
+    TextPainter? pLabel, pTitle, pTag, pDesc, pTags;
+    var blockH = 0.0;
+    if (dm != null) {
+      pLabel = tp(tr('나의 2027 무드', 'MY 2027 MOOD'), st.ko(26, t.textSecondary, null));
+      pTitle = tp(dm.title, st.ko(84, t.accent, FontWeight.w700).copyWith(shadows: st.frame == 1 ? null : glow));
+      pTag = tp(dm.tag, st.ko(31, t.textPrimary, FontWeight.w700));
+      pDesc = tp(dm.desc, st.ko(30, t.textPrimary.withOpacity(.88), null), height: 1.4);
+      pTags = tp(dm.keywords.join('   '), st.ko(28, t.accent, null));
+      blockH = pLabel.height + 4 + pTitle.height + 2 + pTag.height + 14 + pDesc.height + 12 + pTags.height;
+    }
+    const margin = 64.0, gapA = 46.0, gapB = 54.0;
+    final fixed = headH + gapA + (dm == null ? 0 : gapB + blockH);
+    double imgW = 980, imgH = imgW / aspect, canvasH, top;
+    if (story) {
+      canvasH = 1920;
+      final maxImgH = canvasH - margin * 2 - fixed;
       if (imgH > maxImgH) {
         imgH = maxImgH;
         imgW = imgH * aspect;
       }
-      final topY = contentTop + (contentBottom - contentTop - imgH) / 2;
-
-      // 보드 이미지 (라운드 클립 + 글로우 프레임)
-      final dst = Rect.fromLTWH((w - imgW) / 2, topY, imgW, imgH);
-      final rrect = RRect.fromRectAndRadius(dst, const Radius.circular(24));
-      canvas.drawRRect(
-        rrect.inflate(6),
-        Paint()
-          ..color = t.glowColor
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 36),
-      );
-      canvas.save();
-      canvas.clipRRect(rrect);
-      canvas.drawImageRect(
-        board,
-        Rect.fromLTWH(0, 0, board.width.toDouble(), board.height.toDouble()),
-        dst,
-        Paint()..filterQuality = FilterQuality.high,
-      );
-      canvas.restore();
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = t.accent,
-      );
-
-      final picture = recorder.endRecording();
-      final img = await picture.toImage(w.toInt(), h.toInt());
-      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-      return byteData?.buffer.asUint8List();
+      top = (canvasH - (fixed + imgH)) / 2;
+    } else {
+      canvasH = margin * 2 + fixed + imgH;
+      top = margin;
     }
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w * sc, canvasH * sc))..scale(sc, sc);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, canvasH),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(w / 2, 0),
+          Offset(w / 2, canvasH),
+          [t.deviceBorder, t.deviceBg, t.deviceBg2],
+          [0.0, 0.22, 1.0],
+        ),
+    );
+
+    // 배경 장식
+    final rng = Random(7);
+    switch (st.bg) {
+      case 0: // 반짝이
+        for (var i = 0; i < 38; i++) {
+          _sparkle(canvas, Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 5 + rng.nextDouble() * 9,
+              Paint()..color = t.accent.withOpacity(0.18 + rng.nextDouble() * 0.3));
+        }
+      case 1: // 보케
+        for (var i = 0; i < 14; i++) {
+          canvas.drawCircle(
+            Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH),
+            30 + rng.nextDouble() * 110,
+            Paint()
+              ..color = (i.isEven ? t.accent : Colors.white).withOpacity(0.06 + rng.nextDouble() * 0.08)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+          );
+        }
+      case 2: // 격자
+        final gp = Paint()
+          ..color = t.accent.withOpacity(0.07)
+          ..strokeWidth = 1.5;
+        for (var x = 0.0; x <= w; x += 60) {
+          canvas.drawLine(Offset(x, 0), Offset(x, canvasH), gp);
+        }
+        for (var y = 0.0; y <= canvasH; y += 60) {
+          canvas.drawLine(Offset(0, y), Offset(w, y), gp);
+        }
+      case 3: // 네온 점 + 스캔라인
+        for (var i = 0; i < 46; i++) {
+          canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 1.6 + rng.nextDouble() * 3.4,
+              Paint()..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(0.12 + rng.nextDouble() * 0.28));
+        }
+        final sp = Paint()
+          ..color = Colors.white.withOpacity(0.025)
+          ..strokeWidth = 2;
+        for (var y = 0.0; y < canvasH; y += 9) {
+          canvas.drawLine(Offset(0, y), Offset(w, y), sp);
+        }
+      case 4: // 여행 경로
+        final route = Path()
+          ..moveTo(70, canvasH * .86)
+          ..cubicTo(w * .1, canvasH * .55, w * .9, canvasH * .6, w - 70, canvasH * .12);
+        _dashPath(canvas, route, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = t.accent.withOpacity(0.28), 16, 14);
+        for (final o in [Offset(70, canvasH * .86), Offset(w - 70, canvasH * .12)]) {
+          canvas.drawCircle(o, 13, Paint()..color = t.accent.withOpacity(0.4));
+          canvas.drawCircle(o, 24, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = t.accent.withOpacity(0.3));
+        }
+    }
+
+    // 머리말
+    var y = top;
+    p2027.paint(canvas, Offset((w - p2027.width) / 2, y));
+    y += p2027.height + 2;
+    pVB.paint(canvas, Offset((w - pVB.width) / 2, y));
+    y += pVB.height + 10;
+    pDay.paint(canvas, Offset((w - pDay.width) / 2, y));
+    y += pDay.height + gapA;
+
+    // 보드 + 무드별 테두리
+    final dst = Rect.fromLTWH((w - imgW) / 2, y, imgW, imgH);
+    final radius = switch (st.frame) { 2 => 8.0, 1 => 34.0, 4 => 16.0, 0 => 14.0, _ => 24.0 };
+    final rr = RRect.fromRectAndRadius(dst, Radius.circular(radius));
+    if (st.frame == 1) {
+      canvas.drawRRect(rr.shift(const Offset(0, 14)), Paint()
+        ..color = Colors.black.withOpacity(0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28));
+    } else {
+      canvas.drawRRect(rr.inflate(6), Paint()
+        ..color = t.glowColor
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, st.frame == 3 ? 38 : 26));
+    }
+    canvas.save();
+    canvas.clipRRect(rr);
+    canvas.drawImageRect(
+      board,
+      Rect.fromLTWH(0, 0, board.width.toDouble(), board.height.toDouble()),
+      dst,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    canvas.restore();
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = t.accent;
+    switch (st.frame) {
+      case 0: // 이중 금테
+        canvas.drawRRect(rr, stroke..strokeWidth = 4);
+        canvas.drawRRect(rr.deflate(12), stroke..strokeWidth = 1.6..color = t.accent.withOpacity(0.65));
+      case 1: // 얇은 테
+        canvas.drawRRect(rr, stroke..strokeWidth = 2.5..color = t.accent.withOpacity(0.75));
+      case 2: // 각진 테 + 모서리 표시
+        canvas.drawRRect(rr, stroke..strokeWidth = 5);
+        final tick = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.square
+          ..color = t.accent;
+        const o = 22.0, l = 52.0;
+        for (final sx in [-1.0, 1.0]) {
+          for (final sy in [-1.0, 1.0]) {
+            final cx = sx < 0 ? dst.left - o : dst.right + o;
+            final cy = sy < 0 ? dst.top - o : dst.bottom + o;
+            canvas.drawLine(Offset(cx, cy), Offset(cx - sx * l, cy), tick);
+            canvas.drawLine(Offset(cx, cy), Offset(cx, cy - sy * l), tick);
+          }
+        }
+      case 4: // 점선
+        _dashPath(canvas, Path()..addRRect(rr), stroke..strokeWidth = 4, 22, 12);
+      default: // 네온
+        canvas.drawRRect(rr, stroke..strokeWidth = 3.5);
+    }
+    y += imgH + gapB;
+
+    // 무드 설명 (이름 · 유형 · 설명 · 해시태그)
+    if (dm != null) {
+      for (final p in [pLabel!, pTitle!, pTag!, pDesc!, pTags!]) {
+        p.paint(canvas, Offset((w - p.width) / 2, y));
+        y += p.height + (identical(p, pLabel) ? 4 : identical(p, pTitle) ? 2 : identical(p, pTag) ? 14 : identical(p, pDesc) ? 12 : 0);
+      }
+    }
+    final img = await recorder.endRecording().toImage((w * sc).round(), (canvasH * sc).round());
+    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+    return bd?.buffer.asUint8List();
   }
 
   /// 스토리 이미지(9:16) — 공유 시트로 바로 보내거나, 안 되면 저장
@@ -2785,6 +2790,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // ─────────────────────────────────────────────
 
   bool _showBoardTour = false;
+  // 퀴즈를 끝내거나 건너뛴 뒤에만 무드 버튼을 보여 준다 (처음엔 기본 보드만)
+  bool _quizDone = false;
 
   void _startQuiz() {
     ensureFullJua();
@@ -2796,6 +2803,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     WebSynth.instance.moodChime(mood);
     setState(() => _myResultMood = mood);
     final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _quizDone = true);
     await prefs.setString('quiz_result', mood);
     await prefs.setString('quiz_scores', jsonEncode(scores));
     await prefs.setBool('quiz_done', true);
@@ -2977,7 +2985,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   }
 
   Future<void> _onDiagClose() async {
-    setState(() => _showQuiz = false);
+    setState(() {
+      _showQuiz = false;
+      _quizDone = true;
+    });
+    // 무드 버튼이 나타나 보드가 조금 줄어들므로, 삐져나간 카드를 안쪽으로 맞춘다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _fitCardsInside()) _saveBoard();
+    });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('quiz_done', true);
   }
@@ -5086,6 +5101,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // 무드 pill — 한 줄, 넘치면 가로 스크롤(휴대폰), 남으면 가운데 정렬
   Widget _buildMoodPills() {
+    if (!_quizDone) return const SizedBox(height: 2);
     final dm = diagMoods[_currentMood];
     final pillRow = _buildMoodPillRow();
     if (dm == null) return pillRow;
@@ -5684,7 +5700,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                _moodCaption(card.imageUrl),
+                (card.imageBase64 == null && !_hasAsset(card.imageUrl))
+                    ? '' // 아직 사진이 없는 빈 칸에는 글자를 넣지 않는다
+                    : _moodCaption(card.imageUrl),
                 softWrap: false,
                 style: TextStyle(
                   color: _theme.accentDim,
@@ -7489,4 +7507,28 @@ class _StickerCurve extends Curve {
     else
       return 0.96 + (t - 0.9) / 0.1 * 0.04;
   }
+}
+
+/// 내보내기 이미지의 무드별 꾸밈 (글꼴 · 배경 · 테두리)
+class _ExportStyle {
+  const _ExportStyle({
+    required this.latin,
+    required this.ko,
+    required this.latinSpacing,
+    required this.frame,
+    required this.bg,
+  });
+
+  /// "2027", "VISION BOARD" 같은 영문 제목 글꼴
+  final TextStyle Function(double size, Color color, List<Shadow>? shadows) latin;
+
+  /// 한글 글꼴 (무드 이름·설명)
+  final TextStyle Function(double size, Color color, FontWeight? weight) ko;
+  final double latinSpacing;
+
+  /// 테두리: 0 이중 금테, 1 얇은 테, 2 각진 테, 3 네온, 4 점선
+  final int frame;
+
+  /// 배경: 0 반짝이, 1 보케, 2 격자, 3 네온 점, 4 여행 경로
+  final int bg;
 }

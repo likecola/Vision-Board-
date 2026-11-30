@@ -771,12 +771,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             children: [
               Expanded(
                 child: Text(
-                  wide
-                      ? tr(
-                          '카드를 눌러 2장 선택 · 키보드는 방향키 이동, Enter 선택, Backspace 취소',
-                          'Tap 2 cards · keyboard: arrows move, Enter picks, Backspace undoes',
-                        )
-                      : tr('카드를 눌러 2장 선택', 'Tap 2 cards'),
+                  tr('카드를 눌러 2장 선택', 'Tap 2 cards'),
                   style: _jua(12, p.muted),
                 ),
               ),
