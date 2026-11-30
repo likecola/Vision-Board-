@@ -26,8 +26,6 @@ String initialUrlHash = '';
 /// 보드 로딩이 끝나면 true — 인트로의 HELLO 단계 진입 조건.
 final ValueNotifier<bool> appReadyNotifier = ValueNotifier<bool>(false);
 
-/// "처음부터"를 누르면 값이 올라가고, 게이트가 인트로를 맨 앞 화면부터 다시 보여준다.
-final ValueNotifier<int> introRestart = ValueNotifier<int>(0);
 
 void main() {
   initialUrlHash = html.window.location.hash;
@@ -75,24 +73,9 @@ class _IntroGateState extends State<IntroGate> {
   void initState() {
     super.initState();
     ensureFullJua(); // 인트로에서 번들 폰트에 없는 한글이 깨지지 않도록 일찍 받아 둔다
-    introRestart.addListener(_onRestart);
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _returning = p.getBool('intro_seen') ?? false);
     });
-  }
-
-  void _onRestart() {
-    if (!mounted) return;
-    setState(() {
-      _showIntro = true; // 인트로를 맨 앞(PRESS START)부터 다시
-      _returning = false;
-    });
-  }
-
-  @override
-  void dispose() {
-    introRestart.removeListener(_onRestart);
-    super.dispose();
   }
 
   Future<void> _markSeen() async {
@@ -2442,6 +2425,18 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     c.drawPath(path, p);
   }
 
+  /// 테트리스 블록 한 칸 — 안쪽 하이라이트와 어두운 테두리가 있는 픽셀 느낌
+  void _pixelBlock(Canvas c, Rect r, Color color) {
+    final inner = r.deflate(2);
+    c.drawRect(inner, Paint()..color = color);
+    c.drawRect(Rect.fromLTWH(inner.left, inner.top, inner.width, inner.height * 0.22), Paint()..color = Colors.white.withOpacity(color.opacity * 0.35));
+    c.drawRect(Rect.fromLTWH(inner.left, inner.top, inner.width * 0.22, inner.height), Paint()..color = Colors.white.withOpacity(color.opacity * 0.22));
+    c.drawRect(inner, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = Colors.black.withOpacity(0.35));
+  }
+
   void _dashPath(Canvas c, Path path, Paint p, double dash, double gap) {
     for (final m in path.computeMetrics()) {
       var d = 0.0;
@@ -2552,23 +2547,33 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     // 배경 장식
     final rng = Random(7);
     switch (st.bg) {
-      case 0: // 개척자 — 무대 조명 빛줄기 + 먼 산봉우리와 깃발 + 금빛 반짝이
-        final apex = Offset(w / 2, -60);
-        final rayPaint = Paint()
-          ..shader = ui.Gradient.linear(apex, Offset(w / 2, canvasH * 0.72), [
-            t.accent.withOpacity(0.17),
-            t.accent.withOpacity(0.0),
-          ]);
-        for (var i = 0; i < 9; i++) {
-          final a0 = pi / 2 + (i - 4) * 0.2;
-          const half = 0.045;
+      case 0: // 개척자 — 은은한 위쪽 조명 + 먼 산봉우리와 깃발 + 금빛 반짝이
+        final top = Offset(w / 2, -30);
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, w, canvasH),
+          Paint()
+            ..shader = ui.Gradient.radial(top, 980, [
+              t.accent.withOpacity(0.20),
+              t.accent.withOpacity(0.07),
+              t.accent.withOpacity(0.0),
+            ], [0.0, 0.45, 1.0]),
+        );
+        // 부드럽게 번진 빛줄기 세 가닥
+        for (final off in [-0.34, 0.0, 0.34]) {
+          const half = 0.12;
+          final a0 = pi / 2 + off;
           canvas.drawPath(
             Path()
-              ..moveTo(apex.dx, apex.dy)
-              ..lineTo(apex.dx + 2600 * cos(a0 - half), apex.dy + 2600 * sin(a0 - half))
-              ..lineTo(apex.dx + 2600 * cos(a0 + half), apex.dy + 2600 * sin(a0 + half))
+              ..moveTo(top.dx, top.dy)
+              ..lineTo(top.dx + 2400 * cos(a0 - half), top.dy + 2400 * sin(a0 - half))
+              ..lineTo(top.dx + 2400 * cos(a0 + half), top.dy + 2400 * sin(a0 + half))
               ..close(),
-            rayPaint,
+            Paint()
+              ..shader = ui.Gradient.linear(top, Offset(w / 2, canvasH * 0.6), [
+                t.accent.withOpacity(0.10),
+                t.accent.withOpacity(0.0),
+              ])
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 46),
           );
         }
         final base = canvasH;
@@ -2582,7 +2587,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         }
         ridge([Offset(0, base - 250), Offset(120, base - 340), Offset(260, base - 280), Offset(420, base - 440), Offset(560, base - 330), Offset(700, base - 390), Offset(860, base - 300), Offset(w, base - 350)], 0.10);
         ridge([Offset(0, base - 170), Offset(180, base - 250), Offset(330, base - 190), Offset(520, base - 270), Offset(700, base - 180), Offset(880, base - 240), Offset(w, base - 200)], 0.15);
-        // 가장 높은 봉우리의 깃발
         final flag = Paint()
           ..color = t.accent.withOpacity(0.7)
           ..strokeWidth = 4;
@@ -2595,51 +2599,109 @@ class _VisionBoardPageState extends State<VisionBoardPage>
             ..close(),
           Paint()..color = t.accent.withOpacity(0.75),
         );
-        for (var i = 0; i < 22; i++) {
+        for (var i = 0; i < 16; i++) {
           _sparkle(canvas, Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH * 0.8), 5 + rng.nextDouble() * 9,
               Paint()..color = t.accent.withOpacity(0.2 + rng.nextDouble() * 0.3));
         }
-      case 1: // 관찰자 — 고요한 달/해 + 물결 파문 + 모래결 + 보케
-        final moon = Offset(w * 0.8, canvasH * 0.15);
+      case 1: // 관찰자 — 고요한 숲: 햇살, 안개, 겹겹이 선 나무, 떠다니는 잎과 반딧불
+        const sage = Color(0xFF86A98A), deep = Color(0xFF557F63);
+        final sun = Offset(w * 0.84, canvasH * 0.1);
         canvas.drawCircle(
-          moon,
-          190,
-          Paint()
-            ..shader = ui.Gradient.radial(moon, 230, [t.accent.withOpacity(0.42), t.accent.withOpacity(0.0)]),
+          sun,
+          420,
+          Paint()..shader = ui.Gradient.radial(sun, 420, [const Color(0xFFFFE7A8).withOpacity(0.6), const Color(0xFFFFE7A8).withOpacity(0.0)]),
         );
-        canvas.drawCircle(moon, 84, Paint()..color = t.accent.withOpacity(0.34));
-        canvas.drawCircle(moon, 104, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = t.accent.withOpacity(0.34));
-        final ripple = Offset(w * 0.18, canvasH * 0.8);
-        for (var r = 1; r <= 7; r++) {
-          canvas.drawCircle(ripple, r * 62.0, Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..color = t.accent.withOpacity(0.46 - r * 0.055));
-        }
-        final sand = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = t.accent.withOpacity(0.20);
-        for (var yy = canvasH * 0.55; yy < canvasH; yy += 46) {
-          final p = Path()..moveTo(0, yy);
-          for (var xx = 0.0; xx <= w; xx += 12) {
-            p.lineTo(xx, yy + sin(xx / 70 + yy / 40) * 12);
-          }
-          canvas.drawPath(p, sand);
-        }
-        for (var i = 0; i < 8; i++) {
-          canvas.drawCircle(
-            Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH),
-            24 + rng.nextDouble() * 80,
+        // 나무 사이로 스며드는 빛
+        for (final off in [0.55, 0.78, 1.0]) {
+          final a0 = pi / 2 + off;
+          canvas.drawPath(
+            Path()
+              ..moveTo(sun.dx, sun.dy)
+              ..lineTo(sun.dx + 2200 * cos(a0 - 0.05), sun.dy + 2200 * sin(a0 - 0.05))
+              ..lineTo(sun.dx + 2200 * cos(a0 + 0.05), sun.dy + 2200 * sin(a0 + 0.05))
+              ..close(),
             Paint()
-              ..color = (i.isEven ? t.accent : Colors.white).withOpacity(0.05 + rng.nextDouble() * 0.06)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+              ..shader = ui.Gradient.linear(sun, Offset(w * 0.3, canvasH * 0.7), [
+                const Color(0xFFFFF3C4).withOpacity(0.22),
+                const Color(0xFFFFF3C4).withOpacity(0.0),
+              ])
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22),
           );
         }
-      case 2: // 격자
+        void pine(double x, double baseY, double hgt, Color c) {
+          final trunk = Rect.fromLTWH(x - hgt * 0.035, baseY - hgt * 0.12, hgt * 0.07, hgt * 0.12);
+          canvas.drawRect(trunk, Paint()..color = c);
+          for (var i = 0; i < 4; i++) {
+            final tw = hgt * (0.46 - i * 0.09);
+            final ty = baseY - hgt * (0.1 + i * 0.22);
+            canvas.drawPath(
+              Path()
+                ..moveTo(x, ty - hgt * 0.34)
+                ..lineTo(x + tw / 2, ty)
+                ..lineTo(x - tw / 2, ty)
+                ..close(),
+              Paint()..color = c,
+            );
+          }
+        }
+        void roundTree(double x, double baseY, double hgt, Color c) {
+          canvas.drawRect(Rect.fromLTWH(x - hgt * 0.03, baseY - hgt * 0.35, hgt * 0.06, hgt * 0.35), Paint()..color = c);
+          canvas.drawCircle(Offset(x, baseY - hgt * 0.62), hgt * 0.28, Paint()..color = c);
+          canvas.drawCircle(Offset(x - hgt * 0.17, baseY - hgt * 0.5), hgt * 0.2, Paint()..color = c);
+          canvas.drawCircle(Offset(x + hgt * 0.17, baseY - hgt * 0.5), hgt * 0.2, Paint()..color = c);
+        }
+        void forest(double alpha, Color c, double minH, double maxH, double gap, double seedOff) {
+          final r = Random(31 + seedOff.toInt());
+          for (var x = -20.0; x < w + 40; x += gap * (0.7 + r.nextDouble() * 0.6)) {
+            final hh = minH + r.nextDouble() * (maxH - minH);
+            if (r.nextInt(4) == 0) {
+              roundTree(x, canvasH + 10, hh, c.withOpacity(alpha));
+            } else {
+              pine(x, canvasH + 10, hh, c.withOpacity(alpha));
+            }
+          }
+        }
+        forest(0.20, sage, 420, 600, 120, 0);
+        // 숲 사이 안개
+        for (final fy in [0.62, 0.74, 0.86]) {
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(w / 2, canvasH * fy), width: w * 1.3, height: 150),
+            Paint()
+              ..color = Colors.white.withOpacity(0.26)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 38),
+          );
+        }
+        forest(0.30, deep, 300, 460, 100, 1);
+        forest(0.38, deep, 170, 270, 80, 2);
+        // 설명 글자 주변은 숲이 트이도록 흐리게 (글자가 읽히게)
+        final bcy = top + headH + gapAx + imgH + gapBx + blockH / 2;
+        canvas.drawRect(
+          Rect.fromLTWH(0, max(0.0, bcy - 650), w, 1300),
+          Paint()
+            ..shader = ui.Gradient.radial(Offset(w / 2, bcy), 640, [
+              t.deviceBg2.withOpacity(0.86),
+              t.deviceBg2.withOpacity(0.5),
+              t.deviceBg2.withOpacity(0.0),
+            ], [0.0, 0.55, 1.0]),
+        );
+        // 떠다니는 잎
+        for (var i = 0; i < 14; i++) {
+          final lx = rng.nextDouble() * w, ly = rng.nextDouble() * canvasH * 0.75;
+          canvas.save();
+          canvas.translate(lx, ly);
+          canvas.rotate(rng.nextDouble() * pi);
+          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 30 + rng.nextDouble() * 16, height: 14), Paint()..color = sage.withOpacity(0.38));
+          canvas.restore();
+        }
+        // 반딧불
+        for (var i = 0; i < 12; i++) {
+          final o = Offset(rng.nextDouble() * w, canvasH * (0.35 + rng.nextDouble() * 0.5));
+          canvas.drawCircle(o, 9, Paint()
+            ..color = const Color(0xFFFFE08A).withOpacity(0.55)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+          canvas.drawCircle(o, 2.6, Paint()..color = const Color(0xFFFFF4C2).withOpacity(0.9));
+        }
+      case 2: // 실천가 — 격자 + 습관 체크표 + 스톱워치 + 덤벨
         final gp = Paint()
           ..color = t.accent.withOpacity(0.07)
           ..strokeWidth = 1.5;
@@ -2649,7 +2711,66 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         for (var y = 0.0; y <= canvasH; y += 60) {
           canvas.drawLine(Offset(0, y), Offset(w, y), gp);
         }
-      case 3: // 네온 점 + 스캔라인
+        // 양옆 습관 트래커 (칸이 채워진 연속 기록 + 체크 표시)
+        const cell = 38.0, cgap = 10.0;
+        for (final left in [true, false]) {
+          for (var col = 0; col < 3; col++) {
+            final cx = left ? 26 + col * (cell + cgap) : w - 26 - cell - col * (cell + cgap);
+            for (var y = 150.0; y < canvasH - 120; y += cell + cgap) {
+              final done = rng.nextDouble() < 0.62;
+              final rect = RRect.fromRectAndRadius(Rect.fromLTWH(cx, y, cell, cell), const Radius.circular(8));
+              if (done) {
+                canvas.drawRRect(rect, Paint()..color = t.accent.withOpacity(0.30));
+                if (rng.nextDouble() < 0.35) {
+                  canvas.drawPath(
+                    Path()
+                      ..moveTo(cx + 9, y + 20)
+                      ..lineTo(cx + 17, y + 28)
+                      ..lineTo(cx + 30, y + 11),
+                    Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 4
+                      ..strokeCap = StrokeCap.round
+                      ..strokeJoin = StrokeJoin.round
+                      ..color = t.accent.withOpacity(0.75),
+                  );
+                }
+              } else {
+                canvas.drawRRect(rect, Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 2
+                  ..color = t.accent.withOpacity(0.16));
+              }
+            }
+          }
+        }
+        // 스톱워치 (오른쪽 위)
+        final sw = Offset(w * 0.84, canvasH * 0.13);
+        final line = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9
+          ..strokeCap = StrokeCap.round
+          ..color = t.accent.withOpacity(0.26);
+        canvas.drawCircle(sw, 108, line);
+        canvas.drawLine(sw + const Offset(0, -108), sw + const Offset(0, -140), line);
+        canvas.drawLine(sw + const Offset(-26, -146), sw + const Offset(26, -146), line);
+        for (var i = 0; i < 12; i++) {
+          final ang = i * pi / 6;
+          canvas.drawLine(sw + Offset(cos(ang) * 86, sin(ang) * 86), sw + Offset(cos(ang) * 98, sin(ang) * 98), line..strokeWidth = 5);
+        }
+        canvas.drawLine(sw, sw + Offset(cos(-pi / 3) * 66, sin(-pi / 3) * 66), line..strokeWidth = 8);
+        // 덤벨 (왼쪽 아래)
+        canvas.save();
+        canvas.translate(w * 0.2, canvasH * 0.9);
+        canvas.rotate(-0.38);
+        final db = Paint()..color = t.accent.withOpacity(0.24);
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-150, -14, 300, 28), const Radius.circular(10)), db);
+        for (final sx in [-1.0, 1.0]) {
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sx * 150, 0), width: 38, height: 140), const Radius.circular(12)), db);
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sx * 190, 0), width: 28, height: 96), const Radius.circular(10)), db);
+        }
+        canvas.restore();
+      case 3: // 창작자 — 네온 점 + 스캔라인 + 테트리스 블록과 픽셀 하트
         for (var i = 0; i < 46; i++) {
           canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 1.6 + rng.nextDouble() * 3.4,
               Paint()..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(0.12 + rng.nextDouble() * 0.28));
@@ -2659,6 +2780,52 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           ..strokeWidth = 2;
         for (var y = 0.0; y < canvasH; y += 9) {
           canvas.drawLine(Offset(0, y), Offset(w, y), sp);
+        }
+        const neon = [Color(0xFF29E3FF), Color(0xFFFF3DA8), Color(0xFFFFD43B), Color(0xFF6BFF8F), Color(0xFFB07BFF), Color(0xFFFF9A3D)];
+        const bs = 44.0;
+        // 양옆에 쌓인 테트리스 블록
+        for (final left in [true, false]) {
+          for (var col = 0; col < 4; col++) {
+            final x = left ? col * bs : w - (col + 1) * bs;
+            for (var r = 0; r < 12; r++) {
+              if (rng.nextDouble() < 0.94 - r * 0.075) {
+                _pixelBlock(canvas, Rect.fromLTWH(x, canvasH - (r + 1) * bs, bs, bs), neon[rng.nextInt(neon.length)].withOpacity(0.55));
+              }
+            }
+          }
+        }
+        // 떨어지는 블록 조각
+        const shapes = [
+          [[0, 0], [1, 0], [2, 0], [3, 0]],
+          [[0, 0], [1, 0], [0, 1], [1, 1]],
+          [[0, 0], [1, 0], [2, 0], [1, 1]],
+          [[0, 0], [0, 1], [0, 2], [1, 2]],
+          [[1, 0], [2, 0], [0, 1], [1, 1]],
+          [[0, 0], [1, 0], [1, 1], [2, 1]],
+        ];
+        for (var i = 0; i < 5; i++) {
+          final left = i.isEven;
+          final px = left ? 14 + rng.nextInt(2) * bs : w - 14 - 3 * bs - rng.nextInt(2) * bs;
+          final py = canvasH * (0.06 + 0.17 * i);
+          final shape = shapes[rng.nextInt(shapes.length)];
+          final col = neon[rng.nextInt(neon.length)];
+          canvas.drawLine(Offset(px + bs * 1.5, 0), Offset(px + bs * 1.5, py), Paint()
+            ..color = col.withOpacity(0.14)
+            ..strokeWidth = 3);
+          for (final c in shape) {
+            _pixelBlock(canvas, Rect.fromLTWH(px + c[0] * bs, py + c[1] * bs, bs, bs), col.withOpacity(0.72));
+          }
+        }
+        // 목숨 하트 (왼쪽 위) — 픽셀 게임 느낌
+        const heart = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+        for (var hI = 0; hI < 3; hI++) {
+          for (var r = 0; r < heart.length; r++) {
+            for (var c = 0; c < heart[r].length; c++) {
+              if (heart[r][c] == 'X') {
+                canvas.drawRect(Rect.fromLTWH(46 + hI * 76 + c * 8.0, 46 + r * 8.0, 8, 8), Paint()..color = const Color(0xFFFF3DA8).withOpacity(0.78));
+              }
+            }
+          }
         }
       case 4: // 여행 경로
         final route = Path()
@@ -3580,54 +3747,44 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       builder: (ctx) => AlertDialog(
         backgroundColor: _theme.deviceBg,
         title: Text(
-          tr('처음부터 다시 할까요?', 'Start over?'),
+          tr('새 보드로 바꿀까요?', 'Start a new board?'),
           style: TextStyle(
             color: _theme.textPrimary,
-            fontSize: 14,
-            fontFamily: 'SpaceMono',
+            fontSize: 15,
+            fontFamily: 'Jua',
+            fontFamilyFallback: const [kFullJuaFamily],
           ),
         ),
         content: Text(
-          tr('지금 보드가 지워지고, 맨 처음 화면부터 다시 시작해요.', 'Your current board will be cleared and you will start again from the very first screen.'),
-          style: TextStyle(color: _theme.textSecondary, fontSize: 12),
+          tr('지금 보드에 놓은 사진과 글귀가 지워지고, 같은 무드의 새 보드가 만들어져요. 무드와 진단 결과는 그대로 남아요.',
+              'The photos and text on this board will be cleared and a fresh board in the same mood is made. Your mood and quiz result stay.'),
+          style: TextStyle(
+            color: _theme.textSecondary,
+            fontSize: 13,
+            height: 1.4,
+            fontFamily: 'Jua',
+            fontFamilyFallback: const [kFullJuaFamily],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               tr('취소', 'CANCEL'),
-              style: TextStyle(color: _theme.textSecondary),
+              style: TextStyle(color: _theme.textSecondary, fontFamily: 'Jua'),
             ),
           ),
           TextButton(
-            onPressed: () async {
+            onPressed: () {
               Navigator.pop(ctx);
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.remove('board_cards');
-              await prefs.remove('board_background');
-              // "처음부터" — 퀴즈 기록도 지워서 처음 쓰는 사람과 같은 화면으로 돌아간다
-              await prefs.remove('quiz_done');
-              await prefs.remove('quiz_result');
-              await prefs.remove('quiz_scores');
-              await prefs.remove('intro_seen');
               _selectCard(null);
-              setState(() {
-                _quizDone = false;
-                _myResultMood = null;
-                cards = [];
-                _animStarted = false;
-                background = BoardBackground();
-                _currentMood = 'manifestation';
-              });
-              _generateDefaultBoard();
-              _initFloatOffsets();
-              _updateFloatSpeed();
-              Future.delayed(const Duration(milliseconds: 300), () {
-                if (mounted) _startIntroAnimation();
-              });
-              introRestart.value++; // 인트로 맨 앞 화면으로
+              // 보드(사진·글귀·배경)만 새로 만든다. 무드와 진단 기록은 건드리지 않는다.
+              _applyMood(_currentMood, force: true);
             },
-            child: Text(tr('처음부터', 'START OVER'), style: const TextStyle(color: Colors.red)),
+            child: Text(
+              tr('새 보드', 'NEW BOARD'),
+              style: const TextStyle(color: Colors.red, fontFamily: 'Jua', fontFamilyFallback: [kFullJuaFamily]),
+            ),
           ),
         ],
       ),
@@ -4890,7 +5047,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     return tilt ? Transform.rotate(angle: -18 * pi / 180, child: pill) : pill;
   }
 
-  // MENU — 큰 타일 6개 (추가 / 배경 / 무드 찾기 / 내보내기 / 공유 / 처음부터)
+  // MENU — 큰 타일 5개 (추가 / 배경 / 무드 찾기 / 내보내기 / 새 보드)
   // 처음 열면(또는 ? 를 누르면) 각 타일이 무슨 일을 하는지 반투명 프레임으로 알려준다.
   Future<void> _showMenuSheet() async {
     final t = _theme;
@@ -4924,8 +5081,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       ),
       (
         icon: Icons.restart_alt_sharp,
-        label: tr('처음부터', 'START OVER'),
-        help: tr('지금 보드를 지우고 새 보드로 다시 시작해요.', 'Clear this board and begin with a fresh one.'),
+        label: tr('새 보드', 'NEW BOARD'),
+        help: tr('지금 보드를 지우고 같은 무드의 새 보드로 바꿔요. (무드와 진단 결과는 그대로예요)', 'Clear this board and make a fresh one in the same mood. (Your mood and quiz result stay.)'),
         onTap: _confirmReset,
       ),
     ];
@@ -5181,7 +5338,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // 무드 pill — 한 줄, 넘치면 가로 스크롤(휴대폰), 남으면 가운데 정렬
   Widget _buildMoodPills() {
-    if (!_quizDone) return const SizedBox(height: 2);
+    if (!_quizDone || _showQuiz) return const SizedBox(height: 2);
     final dm = diagMoods[_currentMood];
     final pillRow = _buildMoodPillRow();
     if (dm == null) return pillRow;
