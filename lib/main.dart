@@ -26,6 +26,9 @@ String initialUrlHash = '';
 /// 보드 로딩이 끝나면 true — 인트로의 HELLO 단계 진입 조건.
 final ValueNotifier<bool> appReadyNotifier = ValueNotifier<bool>(false);
 
+/// "처음부터"를 누르면 값이 올라가고, 게이트가 인트로를 맨 앞 화면부터 다시 보여준다.
+final ValueNotifier<int> introRestart = ValueNotifier<int>(0);
+
 void main() {
   initialUrlHash = html.window.location.hash;
   runApp(const MyApp());
@@ -72,9 +75,24 @@ class _IntroGateState extends State<IntroGate> {
   void initState() {
     super.initState();
     ensureFullJua(); // 인트로에서 번들 폰트에 없는 한글이 깨지지 않도록 일찍 받아 둔다
+    introRestart.addListener(_onRestart);
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _returning = p.getBool('intro_seen') ?? false);
     });
+  }
+
+  void _onRestart() {
+    if (!mounted) return;
+    setState(() {
+      _showIntro = true; // 인트로를 맨 앞(PRESS START)부터 다시
+      _returning = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    introRestart.removeListener(_onRestart);
+    super.dispose();
   }
 
   Future<void> _markSeen() async {
@@ -2480,14 +2498,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         pTag = tp(dm.tag, st.ko(31 * k, t.textPrimary, FontWeight.w700));
         pDesc = tp(dm.desc, st.ko(30 * k, t.textPrimary.withOpacity(.88), null), height: 1.4);
         pTags = tp(dm.keywords.join('   '), st.ko(28 * k, t.accent, null));
-        blockH = pLabel!.height + 4 * k + pTitle!.height + 2 * k + pTag!.height + 14 * k + pDesc!.height + 12 * k + pTags!.height;
+        blockH = pLabel!.height + 8 * k + pTitle!.height + 28 * k + pTag!.height + 12 * k + pDesc!.height + 14 * k + pTags!.height;
       }
     }
 
     const margin = 56.0;
     var k = 1.0;
     build(k);
-    double fixedAt() => headH + 46 * k + (dm == null ? 0 : 54 * k + blockH);
+    double fixedAt() => headH + 46 * k + (dm == null ? 0 : 34 * k + blockH);
     double imgW = 1020, imgH = imgW / aspect, canvasH, top, spare = 0;
     if (story) {
       canvasH = 1920;
@@ -2511,12 +2529,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         }
       }
       spare = max(0.0, avail - (fixedAt() + imgH));
-      top = margin + spare * 0.2;
+      top = margin + spare * 0.25;
     } else {
       canvasH = margin * 2 + fixedAt() + imgH;
       top = margin;
     }
-    final gapAx = 46 * k + spare * 0.3, gapBx = 54 * k + spare * 0.3;
+    final gapAx = 46 * k + spare * 0.35, gapBx = 34 * k + spare * 0.1;
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w * sc, canvasH * sc))..scale(sc, sc);
@@ -2534,19 +2552,91 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     // 배경 장식
     final rng = Random(7);
     switch (st.bg) {
-      case 0: // 반짝이
-        for (var i = 0; i < 38; i++) {
-          _sparkle(canvas, Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 5 + rng.nextDouble() * 9,
-              Paint()..color = t.accent.withOpacity(0.18 + rng.nextDouble() * 0.3));
+      case 0: // 개척자 — 무대 조명 빛줄기 + 먼 산봉우리와 깃발 + 금빛 반짝이
+        final apex = Offset(w / 2, -60);
+        final rayPaint = Paint()
+          ..shader = ui.Gradient.linear(apex, Offset(w / 2, canvasH * 0.72), [
+            t.accent.withOpacity(0.17),
+            t.accent.withOpacity(0.0),
+          ]);
+        for (var i = 0; i < 9; i++) {
+          final a0 = pi / 2 + (i - 4) * 0.2;
+          const half = 0.045;
+          canvas.drawPath(
+            Path()
+              ..moveTo(apex.dx, apex.dy)
+              ..lineTo(apex.dx + 2600 * cos(a0 - half), apex.dy + 2600 * sin(a0 - half))
+              ..lineTo(apex.dx + 2600 * cos(a0 + half), apex.dy + 2600 * sin(a0 + half))
+              ..close(),
+            rayPaint,
+          );
         }
-      case 1: // 보케
-        for (var i = 0; i < 14; i++) {
+        final base = canvasH;
+        void ridge(List<Offset> pts, double alpha) {
+          final p = Path()..moveTo(0, base);
+          for (final o in pts) {
+            p.lineTo(o.dx, o.dy);
+          }
+          p..lineTo(w, base)..close();
+          canvas.drawPath(p, Paint()..color = t.accent.withOpacity(alpha));
+        }
+        ridge([Offset(0, base - 250), Offset(120, base - 340), Offset(260, base - 280), Offset(420, base - 440), Offset(560, base - 330), Offset(700, base - 390), Offset(860, base - 300), Offset(w, base - 350)], 0.10);
+        ridge([Offset(0, base - 170), Offset(180, base - 250), Offset(330, base - 190), Offset(520, base - 270), Offset(700, base - 180), Offset(880, base - 240), Offset(w, base - 200)], 0.15);
+        // 가장 높은 봉우리의 깃발
+        final flag = Paint()
+          ..color = t.accent.withOpacity(0.7)
+          ..strokeWidth = 4;
+        canvas.drawLine(Offset(420, base - 440), Offset(420, base - 520), flag);
+        canvas.drawPath(
+          Path()
+            ..moveTo(420, base - 520)
+            ..lineTo(472, base - 502)
+            ..lineTo(420, base - 484)
+            ..close(),
+          Paint()..color = t.accent.withOpacity(0.75),
+        );
+        for (var i = 0; i < 22; i++) {
+          _sparkle(canvas, Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH * 0.8), 5 + rng.nextDouble() * 9,
+              Paint()..color = t.accent.withOpacity(0.2 + rng.nextDouble() * 0.3));
+        }
+      case 1: // 관찰자 — 고요한 달/해 + 물결 파문 + 모래결 + 보케
+        final moon = Offset(w * 0.8, canvasH * 0.15);
+        canvas.drawCircle(
+          moon,
+          190,
+          Paint()
+            ..shader = ui.Gradient.radial(moon, 230, [t.accent.withOpacity(0.42), t.accent.withOpacity(0.0)]),
+        );
+        canvas.drawCircle(moon, 84, Paint()..color = t.accent.withOpacity(0.34));
+        canvas.drawCircle(moon, 104, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = t.accent.withOpacity(0.34));
+        final ripple = Offset(w * 0.18, canvasH * 0.8);
+        for (var r = 1; r <= 7; r++) {
+          canvas.drawCircle(ripple, r * 62.0, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = t.accent.withOpacity(0.46 - r * 0.055));
+        }
+        final sand = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = t.accent.withOpacity(0.20);
+        for (var yy = canvasH * 0.55; yy < canvasH; yy += 46) {
+          final p = Path()..moveTo(0, yy);
+          for (var xx = 0.0; xx <= w; xx += 12) {
+            p.lineTo(xx, yy + sin(xx / 70 + yy / 40) * 12);
+          }
+          canvas.drawPath(p, sand);
+        }
+        for (var i = 0; i < 8; i++) {
           canvas.drawCircle(
             Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH),
-            30 + rng.nextDouble() * 110,
+            24 + rng.nextDouble() * 80,
             Paint()
-              ..color = (i.isEven ? t.accent : Colors.white).withOpacity(0.06 + rng.nextDouble() * 0.08)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+              ..color = (i.isEven ? t.accent : Colors.white).withOpacity(0.05 + rng.nextDouble() * 0.06)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
           );
         }
       case 2: // 격자
@@ -2658,7 +2748,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     if (dm != null) {
       for (final p in [pLabel!, pTitle!, pTag!, pDesc!, pTags!]) {
         p.paint(canvas, Offset((w - p.width) / 2, y));
-        y += p.height + k * (identical(p, pLabel) ? 4 : identical(p, pTitle) ? 2 : identical(p, pTag) ? 14 : identical(p, pDesc) ? 12 : 0);
+        y += p.height + k * (identical(p, pLabel) ? 8 : identical(p, pTitle) ? 28 : identical(p, pTag) ? 12 : identical(p, pDesc) ? 14 : 0);
       }
     }
     final img = await recorder.endRecording().toImage((w * sc).round(), (canvasH * sc).round());
@@ -3498,7 +3588,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           ),
         ),
         content: Text(
-          tr('지금 보드가 지워지고, 새 보드로 다시 시작해요.', 'Your current board will be cleared and you will begin with a fresh one.'),
+          tr('지금 보드가 지워지고, 맨 처음 화면부터 다시 시작해요.', 'Your current board will be cleared and you will start again from the very first screen.'),
           style: TextStyle(color: _theme.textSecondary, fontSize: 12),
         ),
         actions: [
@@ -3519,6 +3609,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               await prefs.remove('quiz_done');
               await prefs.remove('quiz_result');
               await prefs.remove('quiz_scores');
+              await prefs.remove('intro_seen');
               _selectCard(null);
               setState(() {
                 _quizDone = false;
@@ -3534,6 +3625,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               Future.delayed(const Duration(milliseconds: 300), () {
                 if (mounted) _startIntroAnimation();
               });
+              introRestart.value++; // 인트로 맨 앞 화면으로
             },
             child: Text(tr('처음부터', 'START OVER'), style: const TextStyle(color: Colors.red)),
           ),
