@@ -83,6 +83,49 @@ const diagMoods = <String, DiagMood>{
   ),
 };
 
+/// 결과 화면의 "내 성향" 긴 설명 + 보드에 채우면 좋은 사진 팁
+const diagMoodLong = <String, ({String ko, String en, String tipKo, String tipEn})>{
+  'manifestation': (
+    ko: '목표를 머릿속에만 두지 않고 말과 행동으로 꺼내는 타입이에요. 확신이 에너지가 되어 주변까지 움직이게 하죠. 가끔은 쉬어가는 칸도 보드에 하나 남겨 두세요.',
+    en: 'You do not keep goals in your head; you say them and act on them. Your conviction becomes energy that moves people around you. Leave one square on your board for rest, too.',
+    tipKo: '이미 이룬 모습 — 원하는 직함, 무대, 수입 목표 같은 사진',
+    tipEn: 'Scenes of it already done: the title, the stage, the income you want',
+  ),
+  'soft_life': (
+    ko: '속도보다 방향, 성과보다 평온이 중요한 타입이에요. 좋아하는 것에 둘러싸일 때 가장 잘 자라요. "무엇을 할까"보다 "어떤 하루를 살고 싶은가"를 보드에 담아 보세요.',
+    en: 'Direction over speed, calm over achievement. You grow best when surrounded by what you love. Fill your board with the kind of day you want to live, not a to-do list.',
+    tipKo: '좋아하는 공간, 느긋한 아침, 쉼이 느껴지는 사진',
+    tipEn: 'Favorite spaces, slow mornings, anything that feels like rest',
+  ),
+  'that_girl': (
+    ko: '큰 목표를 매일 할 수 있는 크기로 쪼개는 계획형이에요. 꾸준함이 가장 큰 무기죠. 결과뿐 아니라 "매일의 루틴"도 같이 붙이면 더 힘이 나요.',
+    en: 'You slice big goals into pieces small enough to do daily. Consistency is your superpower. Pin the routine as well as the result and it will carry you further.',
+    tipKo: '운동, 식단, 루틴, 체크리스트처럼 매일 하는 것들의 사진',
+    tipEn: 'Workouts, meals, routines, checklists: things you do every day',
+  ),
+  'cyber_dream': (
+    ko: '남들과 다른 나만의 방식을 만들어 가는 창작형이에요. 아이디어가 많고, 상상을 현실로 옮기는 과정 자체를 즐겨요. 보드에는 영감 조각을 마음껏 모아 보세요.',
+    en: 'A maker who builds a way that is entirely your own. You are full of ideas and enjoy turning imagination into something real. Collect every spark of inspiration on your board.',
+    tipKo: '만들고 싶은 작업물, 브랜드 분위기, 좋아하는 감각적인 이미지',
+    tipEn: 'Work you want to make, brand moods, images with a feel you love',
+  ),
+  'wanderlust': (
+    ko: '새로운 장소와 경험에서 에너지를 얻는 탐험형이에요. 한곳에 머물기보다 넓어지는 쪽을 택하죠. 가고 싶은 곳과 해보고 싶은 경험을 보드에 모아 보세요.',
+    en: 'An explorer who gets energy from new places and experiences. You choose widening over staying put. Gather the places you want to go and the things you want to try.',
+    tipKo: '가고 싶은 도시, 여행지, 지도, 여권 같은 사진',
+    tipEn: 'Cities you want to visit, landscapes, maps, passports',
+  ),
+};
+
+/// 이 무드와 가장 잘 맞는 "찰떡" 무드
+const diagBestPartner = <String, String>{
+  'manifestation': 'that_girl',
+  'soft_life': 'wanderlust',
+  'that_girl': 'manifestation',
+  'cyber_dream': 'manifestation',
+  'wanderlust': 'soft_life',
+};
+
 class DiagCard {
   const DiagCard(this.mood, this.emoji, this.ko, this.en);
   final String mood, emoji, ko, en;

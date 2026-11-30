@@ -2289,9 +2289,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         fam: 'Jua',
       );
 
-      // 본문(보드 + 결과)을 남는 세로 공간 한가운데에 놓는다
-      const contentTop = 440.0, contentBottom = h - 200;
-      const maxImgW = 980.0, maxImgH = 790.0;
+      // 보드를 남는 세로 공간에 크게, 한가운데로 놓는다 (아래 문구·주소는 넣지 않는다)
+      const contentTop = 440.0, contentBottom = h - 150;
+      const maxImgW = 980.0, maxImgH = contentBottom - contentTop;
       final aspect = board.width / board.height;
       double imgW = maxImgW;
       double imgH = imgW / aspect;
@@ -2299,11 +2299,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         imgH = maxImgH;
         imgW = imgH * aspect;
       }
-      final dm = diagMoods[_currentMood];
-      final resultH = dm == null ? 0.0 : 400.0;
-      final blockH = imgH + (dm == null ? 0 : 70) + resultH;
-      final topY =
-          contentTop + max(0.0, (contentBottom - contentTop - blockH) / 2);
+      final topY = contentTop + (contentBottom - contentTop - imgH) / 2;
 
       // 보드 이미지 (라운드 클립 + 글로우 프레임)
       final dst = Rect.fromLTWH((w - imgW) / 2, topY, imgW, imgH);
@@ -2329,66 +2325,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = t.accent,
-      );
-
-      // 무드 결과 텍스트
-      if (dm != null) {
-        double y = dst.bottom + 70;
-        y = drawCenteredText(
-          tr('내 2027의 무드', 'MY 2027 MOOD'),
-          y,
-          size: 26,
-          color: t.textSecondary,
-          weight: FontWeight.normal,
-          letterSpacing: 4,
-          fam: 'Jua',
-        );
-        y = drawCenteredText(
-          dm.title,
-          y + 8,
-          size: 64,
-          color: t.accent,
-          letterSpacing: 2,
-          shadows: [Shadow(color: t.glowColor, blurRadius: 30)],
-          fam: 'Jua',
-        );
-        y = drawCenteredText(
-          dm.desc,
-          y + 14,
-          size: 30,
-          weight: FontWeight.normal,
-          letterSpacing: 0,
-          fam: 'Jua',
-        );
-        drawCenteredText(
-          dm.keywords.join('   '),
-          y + 18,
-          size: 28,
-          color: t.accent,
-          weight: FontWeight.normal,
-          letterSpacing: 1,
-          fam: 'Jua',
-        );
-      }
-
-      // 푸터 — 앱 링크
-      final loc = html.window.location;
-      drawCenteredText(
-        tr('나도 2027 비전보드 만들기', 'Make your 2027 vision board'),
-        h - 150,
-        size: 26,
-        color: t.textPrimary,
-        weight: FontWeight.normal,
-        letterSpacing: 1,
-        fam: 'Jua',
-      );
-      drawCenteredText(
-        '${loc.host}${loc.pathname}',
-        h - 105,
-        size: 20,
-        color: t.textSecondary,
-        weight: FontWeight.normal,
-        letterSpacing: 2,
       );
 
       final picture = recorder.endRecording();
@@ -2424,6 +2360,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // ★ DREAM OS 진단 — lib/diagnosis.dart 의 DiagnosisScreen을 연결한다.
   // ─────────────────────────────────────────────
 
+  bool _showBoardTour = false;
+
   void _startQuiz() {
     ensureFullJua();
     _selectCard(null);
@@ -2442,6 +2380,176 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   void _onDiagBuild(String mood) {
     setState(() => _showQuiz = false);
     _applyMood(mood, force: true);
+    // 내 보드가 만들어지면 사용법을 반투명 프레임으로 안내한다
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _showBoardTour = true);
+    });
+  }
+
+  Widget _tourRow(IconData icon, String title, String body) {
+    final t = _theme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: t.accent.withOpacity(.18),
+              border: Border.all(color: t.accent.withOpacity(.7)),
+            ),
+            child: Icon(icon, size: 18, color: t.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: 'Jua',
+                    fontSize: 15,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontFamily: 'Jua',
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: Colors.white.withOpacity(.82),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 내 보드가 만들어진 직후 — 반투명 프레임으로 각 기능을 한 번에 설명
+  Widget _buildBoardTour() {
+    final t = _theme;
+    return Positioned.fill(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: Container(
+          color: Colors.black.withOpacity(.74),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 460),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: t.accent.withOpacity(.8), width: 2),
+                  color: Colors.white.withOpacity(.07),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('내 보드, 이렇게 쓰면 돼요 ✦', 'How to use your board ✦'),
+                      style: TextStyle(
+                        fontFamily: 'Jua',
+                        fontSize: 18,
+                        color: t.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tr(
+                        '사진만 채우면 비전보드 완성! 어렵지 않아요.',
+                        'Just add photos and your vision board is done!',
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Jua',
+                        fontSize: 13,
+                        color: Colors.white.withOpacity(.8),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                    _tourRow(
+                      Icons.add_photo_alternate_outlined,
+                      tr('사진 넣기', 'Add photos'),
+                      tr(
+                        '점선 사진 칸을 눌러 내 사진을 올려요. 칸마다 눌러서 채우면 끝!',
+                        'Tap a photo slot to upload your own picture. Fill them one by one!',
+                      ),
+                    ),
+                    _tourRow(
+                      Icons.edit_outlined,
+                      tr('글귀 고치기', 'Edit text'),
+                      tr(
+                        '글귀 카드를 누르면 ✏️ 버튼이 나와요. 문장을 바꾸거나 추천 문구(영어·한국어)를 골라 쓸 수 있어요.',
+                        'Tap a text card to reveal ✏️. Change the line or pick a suggested phrase (English or Korean).',
+                      ),
+                    ),
+                    _tourRow(
+                      Icons.open_with,
+                      tr('옮기고 키우기', 'Move & resize'),
+                      tr(
+                        '카드를 끌어서 옮기고, 두 손가락으로 크기와 각도를 바꿔요.',
+                        'Drag cards to move them; use two fingers to resize and rotate.',
+                      ),
+                    ),
+                    _tourRow(
+                      Icons.palette_outlined,
+                      tr('무드 바꾸기', 'Switch mood'),
+                      tr(
+                        '아래 무드 버튼을 누르면 보드 분위기가 바뀌어요.',
+                        'Tap a mood button below to change the board vibe.',
+                      ),
+                    ),
+                    _tourRow(
+                      Icons.menu,
+                      'MENU',
+                      tr(
+                        '사진·글귀 추가, 배경, 이미지 저장, 링크 공유가 모두 여기 있어요.',
+                        'Adding things, background, saving images and sharing all live here.',
+                      ),
+                    ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.deviceBg,
+                        ),
+                        onPressed: () => setState(() => _showBoardTour = false),
+                        child: Text(
+                          tr('알겠어요, 시작할게요!', 'Got it, let me start!'),
+                          style: const TextStyle(fontFamily: 'Jua', fontSize: 15),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _onDiagClose() async {
@@ -4059,6 +4167,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                               if (_isSharedView && !_showQuiz)
                                 _buildSharedBanner(),
                               // ★ DREAM OS 진단 오버레이 — 항상 최상단
+                              if (_showBoardTour && !_showQuiz)
+                                _buildBoardTour(),
                               if (_showQuiz)
                                 DiagnosisScreen(
                                   palette: _diagPalette(_currentMood),
@@ -4138,16 +4248,54 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   }
 
   // MENU — 큰 타일 6개 (추가 / 배경 / 무드 찾기 / 내보내기 / 공유 / 처음부터)
-  Future<void> _showMenuSheet() {
+  // 처음 열면(또는 ? 를 누르면) 각 타일이 무슨 일을 하는지 반투명 프레임으로 알려준다.
+  Future<void> _showMenuSheet() async {
     final t = _theme;
-    final items = <({IconData icon, String label, VoidCallback onTap})>[
-      (icon: Icons.add_box_sharp, label: tr('추가', 'ADD'), onTap: _showAddSheet),
-      (icon: Icons.wallpaper_sharp, label: tr('배경', 'BG'), onTap: _showBgDialog),
-      (icon: Icons.psychology_sharp, label: tr('무드 찾기', 'MOOD QUIZ'), onTap: _startQuiz),
-      (icon: Icons.ios_share_sharp, label: tr('내보내기', 'EXPORT'), onTap: _showExportSheet),
-      (icon: Icons.share_sharp, label: tr('공유', 'SHARE'), onTap: _shareBoard),
-      (icon: Icons.restart_alt_sharp, label: tr('처음부터', 'START OVER'), onTap: _confirmReset),
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool('menu_help_seen') ?? false;
+    if (!mounted) return;
+    final items = <({IconData icon, String label, String help, VoidCallback onTap})>[
+      (
+        icon: Icons.add_box_sharp,
+        label: tr('추가', 'ADD'),
+        help: tr('내 사진을 올리거나, 글귀 카드를 만들어요 (추천 문구도 있어요).', 'Upload your photo or make a text card (with suggested phrases).'),
+        onTap: _showAddSheet,
+      ),
+      (
+        icon: Icons.wallpaper_sharp,
+        label: tr('배경', 'BG'),
+        help: tr('보드의 배경 색이나 사진을 바꿔요.', 'Change the board background color or photo.'),
+        onTap: _showBgDialog,
+      ),
+      (
+        icon: Icons.psychology_sharp,
+        label: tr('무드 찾기', 'MOOD QUIZ'),
+        help: tr('질문 3개로 나에게 맞는 무드를 다시 찾아요.', 'Find the mood that fits you again with 3 questions.'),
+        onTap: _startQuiz,
+      ),
+      (
+        icon: Icons.ios_share_sharp,
+        label: tr('내보내기', 'EXPORT'),
+        help: tr('보드를 이미지로 저장해요. 인스타 스토리용(9:16)도 있어요.', 'Save the board as an image, including a 9:16 story size.'),
+        onTap: _showExportSheet,
+      ),
+      (
+        icon: Icons.share_sharp,
+        label: tr('공유', 'SHARE'),
+        help: tr('내 보드 링크를 복사해서 친구에게 보내요.', 'Copy a link to your board and send it to a friend.'),
+        onTap: _shareBoard,
+      ),
+      (
+        icon: Icons.restart_alt_sharp,
+        label: tr('처음부터', 'START OVER'),
+        help: tr('지금 보드를 지우고 새 보드로 다시 시작해요.', 'Clear this board and begin with a fresh one.'),
+        onTap: _confirmReset,
+      ),
     ];
+    var showHelp = !seen;
+    if (!seen) {
+      prefs.setBool('menu_help_seen', true);
+    }
     return showModalBottomSheet<void>(
       context: context,
       backgroundColor: t.deviceBg2,
@@ -4155,23 +4303,139 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'MENU',
-                style: TextStyle(
-                  fontFamily: 'PressStart2P',
-                  fontSize: 11,
-                  color: t.accent,
-                  letterSpacing: 1,
-                ),
+              Row(
+                children: [
+                  Text(
+                    'MENU',
+                    style: TextStyle(
+                      fontFamily: 'PressStart2P',
+                      fontSize: 11,
+                      color: t.accent,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const Spacer(),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => setSheet(() => showHelp = !showHelp),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: t.accent.withOpacity(.6)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.help_outline, size: 15, color: t.accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            showHelp ? tr('닫기', 'Close') : tr('설명 보기', 'Help'),
+                            style: TextStyle(
+                              fontFamily: 'Jua',
+                              fontSize: 12,
+                              color: t.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
+              if (showHelp)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: t.accent.withOpacity(.7), width: 2),
+                    color: Colors.white.withOpacity(.07),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final it in items)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(it.icon, size: 20, color: t.accent),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${it.label}  ',
+                                        style: TextStyle(
+                                          color: t.textPrimary,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: it.help,
+                                        style: TextStyle(
+                                          color: t.textSecondary,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ],
+                                    style: const TextStyle(
+                                      fontFamily: 'Jua',
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              setState(() => _showBoardTour = true);
+                            },
+                            child: Text(
+                              tr('보드 사용법 보기', 'How to use the board'),
+                              style: TextStyle(
+                                fontFamily: 'Jua',
+                                fontSize: 13,
+                                color: t.accent,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: t.accent,
+                              foregroundColor: t.deviceBg,
+                            ),
+                            onPressed: () => setSheet(() => showHelp = false),
+                            child: Text(
+                              tr('알겠어요', 'Got it'),
+                              style: const TextStyle(fontFamily: 'Jua'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else
               LayoutBuilder(
                 builder: (context, c) {
                   const gap = 12.0;
@@ -4231,6 +4495,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               ),
             ],
           ),
+        ),
         ),
       ),
     );
