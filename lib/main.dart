@@ -2188,6 +2188,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Future<void> _exportStory() async {
     setState(() => _isExporting = true);
     try {
+      await ensureFullJuaLoaded(); // 캔버스에 그리는 한글 글자 보장
       _selectCard(null);
       await Future.delayed(const Duration(milliseconds: 100));
       final boundary =
@@ -2232,6 +2233,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               letterSpacing: letterSpacing,
               height: 1.5,
               shadows: shadows,
+              fontFamilyFallback: const [kFullJuaFamily],
             ),
           ),
           textDirection: TextDirection.ltr,
@@ -2241,28 +2243,70 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         return y + tp.height;
       }
 
-      // 헤더
+      // 별 장식 — 휑한 여백을 채운다 (시드 고정이라 항상 같은 모양)
+      final starRng = Random(7);
+      for (var s = 0; s < 70; s++) {
+        final sx = starRng.nextDouble() * w;
+        final sy = starRng.nextDouble() * h;
+        final sr = 1.5 + starRng.nextDouble() * 3.5;
+        canvas.drawCircle(
+          Offset(sx, sy),
+          sr,
+          Paint()
+            ..color = (s.isEven ? t.accent : t.textPrimary).withOpacity(
+              0.10 + starRng.nextDouble() * 0.28,
+            ),
+        );
+      }
+
+      // 헤더 — 2027 + 디데이
       drawCenteredText(
-        '— MOODCOLLAGE • DREAM OS —',
-        130,
-        size: 20,
-        color: t.textSecondary,
-        weight: FontWeight.normal,
+        '2027',
+        120,
+        size: 110,
+        color: t.accent,
+        letterSpacing: 8,
+        fam: 'PressStart2P',
+        shadows: [Shadow(color: t.glowColor, blurRadius: 50)],
       );
       drawCenteredText(
         'VISION BOARD',
-        170,
-        size: 52,
-        color: t.accent,
-        letterSpacing: 6,
+        270,
+        size: 44,
+        letterSpacing: 8,
         fam: 'PressStart2P',
-        shadows: [Shadow(color: t.glowColor, blurRadius: 40)],
+      );
+      final daysLeft = DateTime(2027, 1, 1).difference(DateTime.now()).inDays;
+      drawCenteredText(
+        daysLeft >= 0
+            ? tr('2027년까지  D-$daysLeft', '2027 in  D-$daysLeft')
+            : tr('2027, 시작!', '2027 is here'),
+        345,
+        size: 28,
+        color: t.textSecondary,
+        weight: FontWeight.normal,
+        letterSpacing: 2,
+        fam: 'Jua',
       );
 
+      // 본문(보드 + 결과)을 남는 세로 공간 한가운데에 놓는다
+      const contentTop = 440.0, contentBottom = h - 200;
+      const maxImgW = 980.0, maxImgH = 790.0;
+      final aspect = board.width / board.height;
+      double imgW = maxImgW;
+      double imgH = imgW / aspect;
+      if (imgH > maxImgH) {
+        imgH = maxImgH;
+        imgW = imgH * aspect;
+      }
+      final dm = diagMoods[_currentMood];
+      final resultH = dm == null ? 0.0 : 400.0;
+      final blockH = imgH + (dm == null ? 0 : 70) + resultH;
+      final topY =
+          contentTop + max(0.0, (contentBottom - contentTop - blockH) / 2);
+
       // 보드 이미지 (라운드 클립 + 글로우 프레임)
-      const imgW = 960.0;
-      final imgH = (imgW * board.height / board.width).clamp(200.0, 1150.0);
-      final dst = Rect.fromLTWH((w - imgW) / 2, 340, imgW, imgH);
+      final dst = Rect.fromLTWH((w - imgW) / 2, topY, imgW, imgH);
       final rrect = RRect.fromRectAndRadius(dst, const Radius.circular(24));
       canvas.drawRRect(
         rrect.inflate(6),
@@ -2288,33 +2332,41 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       );
 
       // 무드 결과 텍스트
-      final dm = diagMoods[_currentMood];
-      double y = dst.bottom + 70;
       if (dm != null) {
+        double y = dst.bottom + 70;
         y = drawCenteredText(
-          tr('나의 OS', 'MY OS'),
+          tr('내 2027의 무드', 'MY 2027 MOOD'),
           y,
-          size: 24,
+          size: 26,
           color: t.textSecondary,
           weight: FontWeight.normal,
           letterSpacing: 4,
           fam: 'Jua',
         );
         y = drawCenteredText(
-          '${dm.emoji}  ${dm.title}',
-          y + 10,
-          size: 56,
+          dm.title,
+          y + 8,
+          size: 64,
           color: t.accent,
           letterSpacing: 2,
           shadows: [Shadow(color: t.glowColor, blurRadius: 30)],
           fam: 'Jua',
         );
-        drawCenteredText(
+        y = drawCenteredText(
           dm.desc,
-          y + 16,
-          size: 28,
+          y + 14,
+          size: 30,
           weight: FontWeight.normal,
           letterSpacing: 0,
+          fam: 'Jua',
+        );
+        drawCenteredText(
+          dm.keywords.join('   '),
+          y + 18,
+          size: 28,
+          color: t.accent,
+          weight: FontWeight.normal,
+          letterSpacing: 1,
           fam: 'Jua',
         );
       }
@@ -2322,8 +2374,17 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       // 푸터 — 앱 링크
       final loc = html.window.location;
       drawCenteredText(
+        tr('나도 2027 비전보드 만들기', 'Make your 2027 vision board'),
+        h - 150,
+        size: 26,
+        color: t.textPrimary,
+        weight: FontWeight.normal,
+        letterSpacing: 1,
+        fam: 'Jua',
+      );
+      drawCenteredText(
         '${loc.host}${loc.pathname}',
-        h - 130,
+        h - 105,
         size: 20,
         color: t.textSecondary,
         weight: FontWeight.normal,
@@ -2829,7 +2890,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       builder: (ctx) => AlertDialog(
         backgroundColor: _theme.deviceBg,
         title: Text(
-          'RESET?',
+          tr('처음부터 다시 할까요?', 'Start over?'),
           style: TextStyle(
             color: _theme.textPrimary,
             fontSize: 14,
@@ -2837,14 +2898,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           ),
         ),
         content: Text(
-          'Board will be reset.',
+          tr('지금 보드가 지워지고, 새 보드로 다시 시작해요.', 'Your current board will be cleared and you will begin with a fresh one.'),
           style: TextStyle(color: _theme.textSecondary, fontSize: 12),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              'CANCEL',
+              tr('취소', 'CANCEL'),
               style: TextStyle(color: _theme.textSecondary),
             ),
           ),
@@ -2868,7 +2929,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                 if (mounted) _startIntroAnimation();
               });
             },
-            child: const Text('RESET', style: TextStyle(color: Colors.red)),
+            child: Text(tr('처음부터', 'START OVER'), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -4076,16 +4137,16 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     return tilt ? Transform.rotate(angle: -18 * pi / 180, child: pill) : pill;
   }
 
-  // MENU — 큰 타일 6개 (ADD / BG / DIAG / EXPORT / SHARE / RESET)
+  // MENU — 큰 타일 6개 (추가 / 배경 / 무드 찾기 / 내보내기 / 공유 / 처음부터)
   Future<void> _showMenuSheet() {
     final t = _theme;
     final items = <({IconData icon, String label, VoidCallback onTap})>[
       (icon: Icons.add_box_sharp, label: tr('추가', 'ADD'), onTap: _showAddSheet),
       (icon: Icons.wallpaper_sharp, label: tr('배경', 'BG'), onTap: _showBgDialog),
-      (icon: Icons.psychology_sharp, label: tr('진단', 'DIAG'), onTap: _startQuiz),
+      (icon: Icons.psychology_sharp, label: tr('무드 찾기', 'MOOD QUIZ'), onTap: _startQuiz),
       (icon: Icons.ios_share_sharp, label: tr('내보내기', 'EXPORT'), onTap: _showExportSheet),
       (icon: Icons.share_sharp, label: tr('공유', 'SHARE'), onTap: _shareBoard),
-      (icon: Icons.restart_alt_sharp, label: tr('초기화', 'RESET'), onTap: _confirmReset),
+      (icon: Icons.restart_alt_sharp, label: tr('처음부터', 'START OVER'), onTap: _confirmReset),
     ];
     return showModalBottomSheet<void>(
       context: context,

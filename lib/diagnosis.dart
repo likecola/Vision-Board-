@@ -111,8 +111,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
   @override
   void initState() {
     super.initState();
-    _clock = AnimationController(vsync: this, duration: const Duration(hours: 1))
-      ..repeat();
+    _clock = AnimationController(
+      vsync: this,
+      duration: const Duration(hours: 1),
+    )..repeat();
     _newDeck();
     _say(
       '안녕, 나는 스텔라! 카드를 보고 끌리는 걸 라운드마다 2장씩 골라줘. 정답은 없어!',
@@ -263,10 +265,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     ],
     [
       ('아, 그거 진짜 답답하지', 'Ugh, that one really weighs on you'),
-      ('이제 벗어날 때도 됐지', 'Time to leave that behind'),
+      ('이제 마음 편히 덜어내 봐', 'You can ease that off your mind now'),
       ('그럴 만해, 충분히', 'Totally understandable'),
-      ('그건 이제 놓아줘도 돼 ✦', 'You can let that go now ✦'),
-      ('음~ 그렇구나', 'Hmm, I see~'),
+      ('이제 네 마음만 챙겨도 돼 ✦', 'Focus on your own peace now ✦'),
+      ('응, 충분히 그럴 수 있지', 'Yeah, that\'s completely fair'),
     ],
     [
       ('오, 그런 한 해 좋다!', 'Ooh, I like the sound of that year!'),
@@ -296,7 +298,9 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
           }
           _say(
             _round == 2 ? '이 둘이면 됐어! A를 눌러 결과를 볼까?' : '이 둘이면 됐어! A를 눌러 다음으로!',
-            _round == 2 ? "That's enough! Press A for your result!" : "That's enough! Press A to continue!",
+            _round == 2
+                ? "That's enough! Press A for your result!"
+                : "That's enough! Press A to continue!",
           );
         } else {
           final rs = _reactionsByRound[_round.clamp(0, 2)];
@@ -318,7 +322,9 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
         _cursor = 0;
         _say(
           _round == 1 ? '이번엔 벗어나고 싶은 걸 골라봐!' : '마지막! 1년 뒤의 나를 골라봐!',
-          _round == 1 ? 'Now pick what you want to leave behind!' : 'Last one! Pick your life a year from now!',
+          _round == 1
+              ? 'Now pick what you want to leave behind!'
+              : 'Last one! Pick your life a year from now!',
         );
       });
     } else {
@@ -338,7 +344,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
         }
       }
       final top = scores.values.reduce(max);
-      final winners = scores.entries.where((e) => e.value == top).map((e) => e.key).toList();
+      final winners = scores.entries
+          .where((e) => e.value == top)
+          .map((e) => e.key)
+          .toList();
       final result = winners[_rng.nextInt(winners.length)];
       setState(() {
         _scores = scores;
@@ -353,7 +362,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     setState(() {
       _newDeck();
       _phase = _Phase.guide;
-      _say('다시 해보자! 이번엔 어떤 카드가 끌릴까?', "Let's go again! Which cards pull you now?");
+      _say(
+        '다시 해보자! 이번엔 어떤 카드가 끌릴까?',
+        "Let's go again! Which cards pull you now?",
+      );
     });
   }
 
@@ -369,7 +381,12 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
       decoration: BoxDecoration(
         color: _bubbleBg,
         border: Border.all(color: _ink, width: 3),
-        boxShadow: [BoxShadow(color: p.bg.withValues(alpha: .6), offset: const Offset(4, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: p.bg.withValues(alpha: .6),
+            offset: const Offset(4, 4),
+          ),
+        ],
       ),
       child: Text(text, style: _jua(size, _ink, height: 1.35)),
     );
@@ -405,10 +422,14 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
-              color: filled && enabled ? p.accent : Colors.white.withValues(alpha: .05),
+              color: filled && enabled
+                  ? p.accent
+                  : Colors.white.withValues(alpha: .05),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: focused ? p.text : (enabled ? p.accent : p.muted.withValues(alpha: .3)),
+                color: focused
+                    ? p.text
+                    : (enabled ? p.accent : p.muted.withValues(alpha: .3)),
                 width: focused ? 3 : 1.5,
               ),
               boxShadow: filled && enabled
@@ -419,7 +440,9 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
               label,
               style: _jua(
                 size,
-                filled && enabled ? p.bg : (enabled ? p.text : p.muted.withValues(alpha: .5)),
+                filled && enabled
+                    ? p.bg
+                    : (enabled ? p.text : p.muted.withValues(alpha: .5)),
               ),
             ),
           ),
@@ -446,7 +469,9 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              wide ? tr('DREAM OS · 진단 모드', 'DREAM OS · DIAGNOSTIC') : 'DREAM OS',
+              wide
+                  ? tr('DREAM OS · 무드 테스트', 'DREAM OS · MOOD QUIZ')
+                  : 'DREAM OS',
               style: _ps(9, p.accent, ls: 1),
               overflow: TextOverflow.ellipsis,
             ),
@@ -504,7 +529,9 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
       label: 'language',
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(border: Border.all(color: p.accent.withValues(alpha: .5))),
+        decoration: BoxDecoration(
+          border: Border.all(color: p.accent.withValues(alpha: .5)),
+        ),
         child: Row(children: [seg('한', 'ko'), seg('EN', 'en')]),
       ),
     );
@@ -526,8 +553,11 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
           if (k == LogicalKeyboardKey.arrowRight) d = DiagKey.right;
           if (k == LogicalKeyboardKey.arrowUp) d = DiagKey.up;
           if (k == LogicalKeyboardKey.arrowDown) d = DiagKey.down;
-          if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) d = DiagKey.a;
-          if (k == LogicalKeyboardKey.backspace || k == LogicalKeyboardKey.escape) d = DiagKey.b;
+          if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space)
+            d = DiagKey.a;
+          if (k == LogicalKeyboardKey.backspace ||
+              k == LogicalKeyboardKey.escape)
+            d = DiagKey.b;
           if (d == null) return KeyEventResult.ignored;
           _onKey(d);
           return KeyEventResult.handled;
@@ -537,7 +567,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             gradient: RadialGradient(
               center: const Alignment(0, -0.6),
               radius: 1.6,
-              colors: [p.bg.withValues(alpha: .96), Colors.black.withValues(alpha: .97)],
+              colors: [
+                p.bg.withValues(alpha: .96),
+                Colors.black.withValues(alpha: .97),
+              ],
             ),
           ),
           child: LayoutBuilder(
@@ -580,7 +613,12 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             const SizedBox(height: 16),
             _bubble(tr(_sayKo, _sayEn), size: wide ? 18 : 16, maxW: 420),
             const SizedBox(height: 18),
-            _pill(tr('A  시작하기', 'A  START'), () => _onKey(DiagKey.a), filled: true, size: 17),
+            _pill(
+              tr('A  시작하기', 'A  START'),
+              () => _onKey(DiagKey.a),
+              filled: true,
+              size: 17,
+            ),
             const SizedBox(height: 12),
             Text(
               tr('3번의 질문 · 약 30초', '3 questions · about 30 sec'),
@@ -597,7 +635,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     final p = widget.palette;
     final round = diagRounds[_round];
     final picks = _picks[_round];
-    final cardW = ((box.maxWidth - 36 - (_cols - 1) * 12) / _cols).clamp(110.0, 320.0);
+    final cardW = ((box.maxWidth - 36 - (_cols - 1) * 12) / _cols).clamp(
+      110.0,
+      320.0,
+    );
     final last = _round == 2;
     return Column(
       children: [
@@ -608,7 +649,13 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             children: [
               _mascot(wide ? 5 : 4),
               const SizedBox(width: 10),
-              Flexible(child: _bubble(tr(_sayKo, _sayEn), size: wide ? 15 : 13, maxW: 520)),
+              Flexible(
+                child: _bubble(
+                  tr(_sayKo, _sayEn),
+                  size: wide ? 15 : 13,
+                  maxW: 520,
+                ),
+              ),
             ],
           ),
         ),
@@ -647,7 +694,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
               Expanded(
                 child: Text(
                   wide
-                      ? tr('D-패드 이동 · A 선택 · B 취소', 'D-pad move · A pick · B undo')
+                      ? tr(
+                          'D-패드 이동 · A 선택 · B 취소',
+                          'D-pad move · A pick · B undo',
+                        )
                       : tr('카드를 눌러 2장 선택', 'Tap 2 cards'),
                   style: _jua(12, p.muted),
                 ),
@@ -691,17 +741,33 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
               transformAlignment: Alignment.center,
               transform: Matrix4.identity()
                 ..rotateZ(selected ? 0 : tilt)
-                ..scaleByDouble(selected ? 1.04 : (focused ? 1.02 : 1.0), selected ? 1.04 : (focused ? 1.02 : 1.0), 1, 1),
+                ..scaleByDouble(
+                  selected ? 1.04 : (focused ? 1.02 : 1.0),
+                  selected ? 1.04 : (focused ? 1.02 : 1.0),
+                  1,
+                  1,
+                ),
               decoration: BoxDecoration(
-                color: selected ? p.accent.withValues(alpha: .18) : Colors.white.withValues(alpha: .05),
+                color: selected
+                    ? p.accent.withValues(alpha: .18)
+                    : Colors.white.withValues(alpha: .05),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: selected ? p.accent : (focused ? p.text : p.muted.withValues(alpha: .35)),
+                  color: selected
+                      ? p.accent
+                      : (focused ? p.text : p.muted.withValues(alpha: .35)),
                   width: selected || focused ? 2 : 1,
                 ),
                 boxShadow: selected
                     ? [BoxShadow(color: p.glow, blurRadius: 16)]
-                    : (focused ? [BoxShadow(color: p.text.withValues(alpha: .25), blurRadius: 10)] : null),
+                    : (focused
+                          ? [
+                              BoxShadow(
+                                color: p.text.withValues(alpha: .25),
+                                blurRadius: 10,
+                              ),
+                            ]
+                          : null),
               ),
               child: Stack(
                 alignment: Alignment.topCenter,
@@ -714,13 +780,19 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                       Icon(
                         Icons.auto_awesome,
                         size: wide ? 20 : 17,
-                        color: (selected ? p.accent : p.muted).withValues(alpha: .7),
+                        color: (selected ? p.accent : p.muted).withValues(
+                          alpha: .7,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Text(
                         c.text,
                         textAlign: TextAlign.center,
-                        style: _jua(wide ? 18 : 15, selected ? p.accent : p.text, height: 1.3),
+                        style: _jua(
+                          wide ? 18 : 15,
+                          selected ? p.accent : p.text,
+                          height: 1.3,
+                        ),
                       ),
                     ],
                   ),
@@ -732,7 +804,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                         width: 22,
                         height: 22,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: p.accent,
+                          shape: BoxShape.circle,
+                        ),
                         child: Text('$order', style: _ps(8, p.bg)),
                       ),
                     ),
@@ -761,7 +836,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
             style: _jua(20, p.text),
           ),
           const SizedBox(height: 6),
-          Text(tr('6개의 신호를 읽는 중…', 'reading 6 signals…'), style: _jua(13, p.muted)),
+          Text(
+            tr('6개의 신호를 읽는 중…', 'reading 6 signals…'),
+            style: _jua(13, p.muted),
+          ),
         ],
       ),
     );
@@ -793,13 +871,19 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [rp.bg, Color.alphaBlend(rp.accent.withValues(alpha: .22), rp.bg)],
+                  colors: [
+                    rp.bg,
+                    Color.alphaBlend(rp.accent.withValues(alpha: .22), rp.bg),
+                  ],
                 ),
                 boxShadow: [BoxShadow(color: rp.glow, blurRadius: 28)],
               ),
               child: Column(
                 children: [
-                  Text(tr('당신의 OS는', 'YOUR OS'), style: _ps(8, rp.muted, ls: 2)),
+                  Text(
+                    tr('당신의 OS는', 'YOUR OS'),
+                    style: _ps(8, rp.muted, ls: 2),
+                  ),
                   const SizedBox(height: 14),
                   Stack(
                     alignment: Alignment.center,
@@ -809,18 +893,30 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                         height: 130,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: RadialGradient(colors: [rp.accent.withValues(alpha: .35), Colors.transparent]),
+                          gradient: RadialGradient(
+                            colors: [
+                              rp.accent.withValues(alpha: .35),
+                              Colors.transparent,
+                            ],
+                          ),
                         ),
                       ),
                       _mascot(8, costume: m.costume),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('${m.emoji} ${m.title}', style: _jua(wide ? 32 : 28, rp.accent)),
+                  Text(
+                    '${m.emoji} ${m.title}',
+                    style: _jua(wide ? 32 : 28, rp.accent),
+                  ),
                   const SizedBox(height: 2),
                   Text(subtitle, style: _ps(8, rp.muted, ls: 2)),
                   const SizedBox(height: 12),
-                  Text(m.desc, textAlign: TextAlign.center, style: _jua(14, rp.text, height: 1.45)),
+                  Text(
+                    m.desc,
+                    textAlign: TextAlign.center,
+                    style: _jua(14, rp.text, height: 1.45),
+                  ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 6,
@@ -829,10 +925,15 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                     children: [
                       for (final k in m.keywords)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: rp.accent.withValues(alpha: .6)),
+                            border: Border.all(
+                              color: rp.accent.withValues(alpha: .6),
+                            ),
                           ),
                           child: Text(k, style: _jua(12, rp.accent)),
                         ),
@@ -863,7 +964,12 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
               runSpacing: 10,
               alignment: WrapAlignment.center,
               children: [
-                _pill(tr('A  내 보드 만들기', 'A  BUILD MY BOARD'), () => _onKey(DiagKey.a), filled: true, size: 16),
+                _pill(
+                  tr('A  내 보드 만들기', 'A  BUILD MY BOARD'),
+                  () => _onKey(DiagKey.a),
+                  filled: true,
+                  size: 16,
+                ),
                 _pill(tr('B  다시 하기', 'B  RETRY'), _retry),
               ],
             ),
@@ -883,7 +989,16 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          SizedBox(width: 24, child: Text(m.emoji, style: const TextStyle(fontSize: 14, decoration: TextDecoration.none))),
+          SizedBox(
+            width: 24,
+            child: Text(
+              m.emoji,
+              style: const TextStyle(
+                fontSize: 14,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
           Expanded(
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: pct / 100),
@@ -910,7 +1025,11 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
           ),
           SizedBox(
             width: 44,
-            child: Text('$pct%', textAlign: TextAlign.right, style: _ps(8, top ? rp.accent : rp.muted)),
+            child: Text(
+              '$pct%',
+              textAlign: TextAlign.right,
+              style: _ps(8, top ? rp.accent : rp.muted),
+            ),
           ),
         ],
       ),

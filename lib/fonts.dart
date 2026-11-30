@@ -12,3 +12,11 @@ void ensureFullJua() {
   _started = true;
   GoogleFonts.jua();
 }
+
+/// 전체 Jua 가 실제로 내려받아질 때까지 기다린다 (캔버스에 직접 그리는 이미지 내보내기용).
+Future<void> ensureFullJuaLoaded() async {
+  ensureFullJua();
+  try {
+    await GoogleFonts.pendingFonts();
+  } catch (_) {}
+}
