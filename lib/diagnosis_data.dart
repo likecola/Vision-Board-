@@ -39,7 +39,7 @@ class DiagMood {
 const diagMoods = <String, DiagMood>{
   'manifestation': DiagMood(
     emoji: '✨',
-    titleKo: '주인공',
+    titleKo: '개척자',
     titleEn: 'MANIFESTATION',
     descKo: '원하는 걸 먼저 크게 외치는 사람.\n말하는 대로 결국 내 것으로 만들어요.',
     descEn: 'You claim what you want out loud, first.\nWhat you speak eventually becomes yours.',
@@ -51,7 +51,7 @@ const diagMoods = <String, DiagMood>{
   ),
   'soft_life': DiagMood(
     emoji: '🌿',
-    titleKo: '여유',
+    titleKo: '관찰자',
     titleEn: 'SOFT LIFE',
     descKo: '이루고 싶은 건 여유로운 일상 그 자체.\n나만의 속도로 움직이는 사람.',
     descEn: 'What you want most is an unhurried life.\nYou move strictly at your own pace.',
@@ -63,7 +63,7 @@ const diagMoods = <String, DiagMood>{
   ),
   'that_girl': DiagMood(
     emoji: '💪',
-    titleKo: '갓생러',
+    titleKo: '실천가',
     titleEn: 'THAT GIRL',
     descKo: '큰 목표도 매일의 작은 습관으로 쪼개는 사람.\n꾸준한 루틴으로 결국 원하는 곳에 닿아요.',
     descEn: 'You slice big goals into small daily habits.\nSteady routines always get you there.',
@@ -75,7 +75,7 @@ const diagMoods = <String, DiagMood>{
   ),
   'cyber_dream': DiagMood(
     emoji: '🔮',
-    titleKo: '상상',
+    titleKo: '창작자',
     titleEn: 'DREAMCORE',
     descKo: '남들과 다른 나만의 길을 직접 만드는 사람.\n머릿속 상상을 눈앞의 현실로 바꿔요.',
     descEn: 'You carve out a path completely your own.\nTurning wild daydreams into real life.',
@@ -87,7 +87,7 @@ const diagMoods = <String, DiagMood>{
   ),
   'wanderlust': DiagMood(
     emoji: '🌍',
-    titleKo: '여행',
+    titleKo: '탐험가',
     titleEn: 'WANDERLUST',
     descKo: '이루고 싶은 건 직접 닿아 보는 경험들.\n한곳에 머물지 않는 자유로운 사람.',
     descEn: 'What you want most are places to reach.\nAlways ready for the next horizon.',

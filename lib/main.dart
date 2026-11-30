@@ -1927,11 +1927,11 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // 무드 버튼 이름 — 한 눈에 어떤 느낌인지 알 수 있는 이름으로
   static Map<String, String> get moodLabels => {
-    'manifestation': '✨ ${tr('주인공', 'STAR')}',
-    'soft_life': '🌿 ${tr('여유', 'SLOW')}',
-    'that_girl': '💪 ${tr('갓생', 'GO-GETTER')}',
-    'cyber_dream': '🔮 ${tr('상상', 'DREAMER')}',
-    'wanderlust': '🌍 ${tr('여행', 'WANDER')}',
+    'manifestation': '✨ ${tr('개척자', 'PIONEER')}',
+    'soft_life': '🌿 ${tr('관찰자', 'OBSERVER')}',
+    'that_girl': '💪 ${tr('실천가', 'DOER')}',
+    'cyber_dream': '🔮 ${tr('창작자', 'MAKER')}',
+    'wanderlust': '🌍 ${tr('탐험가', 'EXPLORER')}',
   };
 
   Future<void> _onLangChanged() async {
