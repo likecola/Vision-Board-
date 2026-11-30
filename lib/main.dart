@@ -2447,7 +2447,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     }
   }
 
-  Future<Uint8List?> _composeShareImage({required bool story}) async {
+  // 움직이는 스토리 영상이 보드 영역을 알 수 있게, 가장 최근에 그린 보드 위치(1080 기준)를 기억한다.
+  Rect _storyBoardRect = Rect.zero;
+  double _storyBoardRadius = 0;
+
+  /// [forVideo] 가 true 면 보드 그림 없이 "틀"만 그린다 (보드와 움직이는 효과는 영상에서 프레임마다 얹는다).
+  Future<Uint8List?> _composeShareImage({required bool story, bool forVideo = false}) async {
     final st = _exportStyleFor(_currentMood);
     // 처음 쓰는 글꼴은 내려받아야 하므로 미리 요청하고 기다린다 (실패하면 기본 글꼴로 그린다)
     st.latin(10, Colors.white, null);
@@ -2458,12 +2463,13 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     } catch (_) {}
 
     final sc = story ? 1.0 : 1.5; // 보드 이미지는 1.5배 고해상도
-    final board = await _captureBoard(story ? 1400 : 1020 * sc);
-    if (board == null) return null;
+    final ui.Image? board = forVideo ? null : await _captureBoard(story ? 1400 : 1020 * sc);
+    if (!forVideo && board == null) return null;
+    if (forVideo && (_boardW <= 0 || _boardH <= 0)) return null;
     final t = _theme;
     final dm = diagMoods[_currentMood];
     const w = 1080.0;
-    final aspect = board.width / board.height;
+    final aspect = board != null ? board.width / board.height : _boardW / _boardH;
 
     TextStyle spaced(TextStyle s, double size) => s.copyWith(letterSpacing: size * st.latinSpacing);
     TextPainter tp(String text, TextStyle style, {double maxW = 920, double height = 1.2}) {
@@ -2492,7 +2498,10 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         pTitle = tp(dm.title, st.ko(84 * k, t.accent, FontWeight.w700).copyWith(shadows: st.frame == 1 ? null : glow));
         pTag = tp(dm.tag, st.ko(31 * k, t.textPrimary, FontWeight.w700));
         pDesc = tp(dm.desc, st.ko(30 * k, t.textPrimary.withOpacity(.88), null), height: 1.4);
-        pTags = tp(dm.keywords.join('   '), st.ko(28 * k, t.accent, null));
+        pTags = tp(
+        dm.keywords.join('   '),
+        st.ko(30 * k, st.frame == 1 ? Color.lerp(t.accent, t.textPrimary, 0.55)! : t.accent, FontWeight.w700),
+      );
         blockH = pLabel!.height + 8 * k + pTitle!.height + 28 * k + pTag!.height + 12 * k + pDesc!.height + 14 * k + pTags!.height;
       }
     }
@@ -2558,24 +2567,28 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               t.accent.withOpacity(0.0),
             ], [0.0, 0.45, 1.0]),
         );
-        // 부드럽게 번진 빛줄기 세 가닥
-        for (final off in [-0.34, 0.0, 0.34]) {
-          const half = 0.12;
-          final a0 = pi / 2 + off;
-          canvas.drawPath(
-            Path()
-              ..moveTo(top.dx, top.dy)
-              ..lineTo(top.dx + 2400 * cos(a0 - half), top.dy + 2400 * sin(a0 - half))
-              ..lineTo(top.dx + 2400 * cos(a0 + half), top.dy + 2400 * sin(a0 + half))
-              ..close(),
-            Paint()
-              ..shader = ui.Gradient.linear(top, Offset(w / 2, canvasH * 0.6), [
-                t.accent.withOpacity(0.10),
-                t.accent.withOpacity(0.0),
-              ])
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 46),
-          );
-        }
+        // 무대 조명: 위가 좁고 아래로 넓어지는 하나의 부드러운 원뿔 + 바닥에 번진 빛
+        final coneBottom = canvasH * 0.64;
+        canvas.drawPath(
+          Path()
+            ..moveTo(w / 2 - 70, -40)
+            ..lineTo(w / 2 + 70, -40)
+            ..lineTo(w / 2 + 540, coneBottom)
+            ..lineTo(w / 2 - 540, coneBottom)
+            ..close(),
+          Paint()
+            ..shader = ui.Gradient.linear(Offset(w / 2, 0), Offset(w / 2, coneBottom), [
+              t.accent.withOpacity(0.15),
+              t.accent.withOpacity(0.0),
+            ])
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 70),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(w / 2, coneBottom), width: 900, height: 200),
+          Paint()
+            ..color = t.accent.withOpacity(0.10)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
+        );
         final base = canvasH;
         void ridge(List<Offset> pts, double alpha) {
           final p = Path()..moveTo(0, base);
@@ -2701,128 +2714,103 @@ class _VisionBoardPageState extends State<VisionBoardPage>
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
           canvas.drawCircle(o, 2.6, Paint()..color = const Color(0xFFFFF4C2).withOpacity(0.9));
         }
-      case 2: // 실천가 — 격자 + 습관 체크표 + 스톱워치 + 덤벨
+        // 반짝이는 동그라미(보케) — 숲 위에 은은하게
+        for (var i = 0; i < 12; i++) {
+          canvas.drawCircle(
+            Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH * 0.85),
+            26 + rng.nextDouble() * 90,
+            Paint()
+              ..color = (i.isEven ? const Color(0xFFFFE9B8) : Colors.white).withOpacity(0.10 + rng.nextDouble() * 0.10)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+          );
+        }
+        for (var i = 0; i < 12; i++) {
+          canvas.drawCircle(
+            Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH * 0.85),
+            8 + rng.nextDouble() * 34,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = (i.isEven ? t.accent : Colors.white).withOpacity(0.22 + rng.nextDouble() * 0.14),
+          );
+        }
+      case 2: // 실천가 — 모던·미니멀: 옅은 격자 + 진행 링 하나
         final gp = Paint()
-          ..color = t.accent.withOpacity(0.07)
+          ..color = t.accent.withOpacity(0.05)
           ..strokeWidth = 1.5;
-        for (var x = 0.0; x <= w; x += 60) {
+        for (var x = 0.0; x <= w; x += 90) {
           canvas.drawLine(Offset(x, 0), Offset(x, canvasH), gp);
         }
-        for (var y = 0.0; y <= canvasH; y += 60) {
+        for (var y = 0.0; y <= canvasH; y += 90) {
           canvas.drawLine(Offset(0, y), Offset(w, y), gp);
         }
-        // 양옆 습관 트래커 (칸이 채워진 연속 기록 + 체크 표시)
-        const cell = 38.0, cgap = 10.0;
-        for (final left in [true, false]) {
-          for (var col = 0; col < 3; col++) {
-            final cx = left ? 26 + col * (cell + cgap) : w - 26 - cell - col * (cell + cgap);
-            for (var y = 150.0; y < canvasH - 120; y += cell + cgap) {
-              final done = rng.nextDouble() < 0.62;
-              final rect = RRect.fromRectAndRadius(Rect.fromLTWH(cx, y, cell, cell), const Radius.circular(8));
-              if (done) {
-                canvas.drawRRect(rect, Paint()..color = t.accent.withOpacity(0.30));
-                if (rng.nextDouble() < 0.35) {
-                  canvas.drawPath(
-                    Path()
-                      ..moveTo(cx + 9, y + 20)
-                      ..lineTo(cx + 17, y + 28)
-                      ..lineTo(cx + 30, y + 11),
-                    Paint()
-                      ..style = PaintingStyle.stroke
-                      ..strokeWidth = 4
-                      ..strokeCap = StrokeCap.round
-                      ..strokeJoin = StrokeJoin.round
-                      ..color = t.accent.withOpacity(0.75),
-                  );
-                }
-              } else {
-                canvas.drawRRect(rect, Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 2
-                  ..color = t.accent.withOpacity(0.16));
-              }
-            }
-          }
-        }
-        // 스톱워치 (오른쪽 위)
-        final sw = Offset(w * 0.84, canvasH * 0.13);
-        final line = Paint()
+        final ringC = Offset(w * 0.85, canvasH * 0.112);
+        final ring = Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 9
+          ..strokeWidth = 16
           ..strokeCap = StrokeCap.round
-          ..color = t.accent.withOpacity(0.26);
-        canvas.drawCircle(sw, 108, line);
-        canvas.drawLine(sw + const Offset(0, -108), sw + const Offset(0, -140), line);
-        canvas.drawLine(sw + const Offset(-26, -146), sw + const Offset(26, -146), line);
-        for (var i = 0; i < 12; i++) {
-          final ang = i * pi / 6;
-          canvas.drawLine(sw + Offset(cos(ang) * 86, sin(ang) * 86), sw + Offset(cos(ang) * 98, sin(ang) * 98), line..strokeWidth = 5);
+          ..color = t.accent.withOpacity(0.11);
+        canvas.drawCircle(ringC, 96, ring);
+        if (!forVideo) {
+          canvas.drawArc(Rect.fromCircle(center: ringC, radius: 96), -pi / 2, 2 * pi * 0.75, false, ring..color = t.accent.withOpacity(0.5));
         }
-        canvas.drawLine(sw, sw + Offset(cos(-pi / 3) * 66, sin(-pi / 3) * 66), line..strokeWidth = 8);
-        // 덤벨 (왼쪽 아래)
-        canvas.save();
-        canvas.translate(w * 0.2, canvasH * 0.9);
-        canvas.rotate(-0.38);
-        final db = Paint()..color = t.accent.withOpacity(0.24);
-        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-150, -14, 300, 28), const Radius.circular(10)), db);
-        for (final sx in [-1.0, 1.0]) {
-          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sx * 150, 0), width: 38, height: 140), const Radius.circular(12)), db);
-          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sx * 190, 0), width: 28, height: 96), const Radius.circular(10)), db);
-        }
-        canvas.restore();
-      case 3: // 창작자 — 네온 점 + 스캔라인 + 테트리스 블록과 픽셀 하트
-        for (var i = 0; i < 46; i++) {
-          canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 1.6 + rng.nextDouble() * 3.4,
-              Paint()..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(0.12 + rng.nextDouble() * 0.28));
+        canvas.drawPath(
+          Path()
+            ..moveTo(ringC.dx - 30, ringC.dy + 2)
+            ..lineTo(ringC.dx - 8, ringC.dy + 24)
+            ..lineTo(ringC.dx + 34, ringC.dy - 22),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 12
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = t.accent.withOpacity(0.55),
+        );
+      case 3: // 창작자 — 절제한 네온: 점 몇 개 + 테트리스 블록 + 작은 픽셀 하트
+        for (var i = 0; i < 16; i++) {
+          canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH), 1.6 + rng.nextDouble() * 3.0,
+              Paint()..color = (i.isEven ? t.accent : t.textPrimary).withOpacity(0.12 + rng.nextDouble() * 0.22));
         }
         final sp = Paint()
-          ..color = Colors.white.withOpacity(0.025)
+          ..color = Colors.white.withOpacity(0.015)
           ..strokeWidth = 2;
-        for (var y = 0.0; y < canvasH; y += 9) {
+        for (var y = 0.0; y < canvasH; y += 12) {
           canvas.drawLine(Offset(0, y), Offset(w, y), sp);
         }
         const neon = [Color(0xFF29E3FF), Color(0xFFFF3DA8), Color(0xFFFFD43B), Color(0xFF6BFF8F), Color(0xFFB07BFF), Color(0xFFFF9A3D)];
         const bs = 44.0;
-        // 양옆에 쌓인 테트리스 블록
+        // 양옆 아래쪽에 낮게 쌓인 블록
         for (final left in [true, false]) {
-          for (var col = 0; col < 4; col++) {
+          for (var col = 0; col < 3; col++) {
             final x = left ? col * bs : w - (col + 1) * bs;
-            for (var r = 0; r < 12; r++) {
-              if (rng.nextDouble() < 0.94 - r * 0.075) {
-                _pixelBlock(canvas, Rect.fromLTWH(x, canvasH - (r + 1) * bs, bs, bs), neon[rng.nextInt(neon.length)].withOpacity(0.55));
+            for (var r = 0; r < 6; r++) {
+              if (rng.nextDouble() < 0.88 - r * 0.15) {
+                _pixelBlock(canvas, Rect.fromLTWH(x, canvasH - (r + 1) * bs, bs, bs), neon[rng.nextInt(neon.length)].withOpacity(0.42));
               }
             }
           }
         }
-        // 떨어지는 블록 조각
-        const shapes = [
-          [[0, 0], [1, 0], [2, 0], [3, 0]],
-          [[0, 0], [1, 0], [0, 1], [1, 1]],
-          [[0, 0], [1, 0], [2, 0], [1, 1]],
-          [[0, 0], [0, 1], [0, 2], [1, 2]],
-          [[1, 0], [2, 0], [0, 1], [1, 1]],
-          [[0, 0], [1, 0], [1, 1], [2, 1]],
-        ];
-        for (var i = 0; i < 5; i++) {
-          final left = i.isEven;
-          final px = left ? 14 + rng.nextInt(2) * bs : w - 14 - 3 * bs - rng.nextInt(2) * bs;
-          final py = canvasH * (0.06 + 0.17 * i);
-          final shape = shapes[rng.nextInt(shapes.length)];
-          final col = neon[rng.nextInt(neon.length)];
-          canvas.drawLine(Offset(px + bs * 1.5, 0), Offset(px + bs * 1.5, py), Paint()
-            ..color = col.withOpacity(0.14)
-            ..strokeWidth = 3);
-          for (final c in shape) {
-            _pixelBlock(canvas, Rect.fromLTWH(px + c[0] * bs, py + c[1] * bs, bs, bs), col.withOpacity(0.72));
+        if (!forVideo) {
+          const shapes = [
+            [[0, 0], [1, 0], [2, 0], [1, 1]],
+            [[0, 0], [1, 0], [0, 1], [1, 1]],
+          ];
+          for (var i = 0; i < 2; i++) {
+            final left = i == 0;
+            final px = left ? 22.0 : w - 22 - 3 * bs;
+            final py = canvasH * (0.2 + 0.32 * i);
+            final col = neon[rng.nextInt(neon.length)];
+            for (final c in shapes[i]) {
+              _pixelBlock(canvas, Rect.fromLTWH(px + c[0] * bs, py + c[1] * bs, bs, bs), col.withOpacity(0.6));
+            }
           }
         }
-        // 목숨 하트 (왼쪽 위) — 픽셀 게임 느낌
         const heart = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
         for (var hI = 0; hI < 3; hI++) {
           for (var r = 0; r < heart.length; r++) {
             for (var c = 0; c < heart[r].length; c++) {
               if (heart[r][c] == 'X') {
-                canvas.drawRect(Rect.fromLTWH(46 + hI * 76 + c * 8.0, 46 + r * 8.0, 8, 8), Paint()..color = const Color(0xFFFF3DA8).withOpacity(0.78));
+                canvas.drawRect(Rect.fromLTWH(46 + hI * 76 + c * 8.0, 46 + r * 8.0, 8, 8), Paint()..color = const Color(0xFFFF3DA8).withOpacity(0.7));
               }
             }
           }
@@ -2831,10 +2819,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         final route = Path()
           ..moveTo(70, canvasH * .86)
           ..cubicTo(w * .1, canvasH * .55, w * .9, canvasH * .6, w - 70, canvasH * .12);
-        _dashPath(canvas, route, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = t.accent.withOpacity(0.28), 16, 14);
+        if (!forVideo) {
+          _dashPath(canvas, route, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = t.accent.withOpacity(0.28), 16, 14);
+        }
         for (final o in [Offset(70, canvasH * .86), Offset(w - 70, canvasH * .12)]) {
           canvas.drawCircle(o, 13, Paint()..color = t.accent.withOpacity(0.4));
           canvas.drawCircle(o, 24, Paint()
@@ -2870,14 +2860,20 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         ..color = t.glowColor
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, st.frame == 3 ? 38 : 26));
     }
+    _storyBoardRect = dst;
+    _storyBoardRadius = radius;
     canvas.save();
     canvas.clipRRect(rr);
-    canvas.drawImageRect(
-      board,
-      Rect.fromLTWH(0, 0, board.width.toDouble(), board.height.toDouble()),
-      dst,
-      Paint()..filterQuality = FilterQuality.high,
-    );
+    if (board != null) {
+      canvas.drawImageRect(
+        board,
+        Rect.fromLTWH(0, 0, board.width.toDouble(), board.height.toDouble()),
+        dst,
+        Paint()..filterQuality = FilterQuality.high,
+      );
+    } else {
+      canvas.drawRect(dst, Paint()..color = const Color(0xFF0A0A0F));
+    }
     canvas.restore();
     final stroke = Paint()
       ..style = PaintingStyle.stroke
@@ -2914,6 +2910,18 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     // 무드 설명 (이름 · 유형 · 설명 · 해시태그)
     if (dm != null) {
       for (final p in [pLabel!, pTitle!, pTag!, pDesc!, pTags!]) {
+        if (identical(p, pTags) && st.frame == 1) {
+          // 관찰자: 숲 위에서도 해시태그가 잘 보이도록 알약 배경을 깐다
+          final pill = RRect.fromRectAndRadius(
+            Rect.fromLTWH((w - p.width) / 2 - 26 * k, y - 8 * k, p.width + 52 * k, p.height + 16 * k),
+            Radius.circular(40 * k),
+          );
+          canvas.drawRRect(pill, Paint()..color = Colors.white.withOpacity(0.55));
+          canvas.drawRRect(pill, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = t.accent.withOpacity(0.5));
+        }
         p.paint(canvas, Offset((w - p.width) / 2, y));
         y += p.height + k * (identical(p, pLabel) ? 8 : identical(p, pTitle) ? 28 : identical(p, pTag) ? 12 : identical(p, pDesc) ? 14 : 0);
       }
@@ -2972,23 +2980,60 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         );
         return;
       }
-      final png = await _renderStoryPng();
-      html.window.console.log('[video] story png ready ${png?.length}');
-      if (png == null) return;
-      _notify(tr('영상을 만드는 중이에요… 5초만 기다려 주세요 🎬', 'Making your video… about 5 seconds 🎬'),
-          seconds: 6);
+      _selectCard(null);
+      if (_fitCardsInside()) _saveBoard();
+      await Future.delayed(const Duration(milliseconds: 250));
+      final boundary = _boardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      // 보드 없이 "틀"(배경·머리말·무드 설명)만 그린 이미지 — 보드는 프레임마다 실제 화면을 찍어 얹는다.
+      final tpl = await _composeShareImage(story: true, forVideo: true);
+      if (tpl == null || boundary == null) {
+        _notify(tr('보드를 불러오지 못했어요. 다시 시도해 주세요.', 'Could not read the board. Please try again.'), error: true);
+        return;
+      }
+      final rect = _storyBoardRect;
+      final rad = _storyBoardRadius;
+      _notify(tr('영상을 만드는 중이에요… 5초만 기다려 주세요 🎬', 'Making your video… about 5 seconds 🎬'), seconds: 6);
 
-      final url = html.Url.createObjectUrlFromBlob(html.Blob([png], 'image/png'));
-      final img = html.ImageElement(src: url);
-      await img.onLoad.first.timeout(const Duration(seconds: 10));
-      html.window.console.log('[video] image loaded');
       const cw = 720, ch = 1280;
+      const s = cw / 1080.0;
+      final url = html.Url.createObjectUrlFromBlob(html.Blob([tpl], 'image/png'));
+      final tplImg = html.ImageElement(src: url);
+      await tplImg.onLoad.first.timeout(const Duration(seconds: 10));
       final canvas = html.CanvasElement(width: cw, height: ch);
       final ctx = canvas.context2D;
-      final rec = html.MediaRecorder(canvas.captureStream(30), {
-        'mimeType': mime,
-        'videoBitsPerSecond': 4000000,
-      });
+
+      // ── 보드 화면을 계속 찍어 두는 루프 (보드의 실제 효과가 그대로 영상에 담긴다) ──
+      html.CanvasElement? boardCv;
+      var haveBoard = false, capturing = true;
+      final ratio = (rect.width * s / boundary.size.width).clamp(1.0, 3.0).toDouble();
+      Future<void> captureOnce() async {
+        try {
+          final im = await boundary.toImage(pixelRatio: ratio);
+          final iw = im.width, ih = im.height;
+          final bd = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
+          im.dispose();
+          if (bd == null) return;
+          boardCv ??= html.CanvasElement(width: iw, height: ih);
+          boardCv!.context2D.putImageData(
+            html.ImageData(Uint8ClampedList.view(bd.buffer, bd.offsetInBytes, bd.lengthInBytes), iw, ih),
+            0,
+            0,
+          );
+          haveBoard = true;
+        } catch (e) {
+          html.window.console.log('[video] capture $e');
+        }
+      }
+
+      await captureOnce();
+      () async {
+        while (capturing) {
+          await captureOnce();
+          await Future.delayed(const Duration(milliseconds: 8));
+        }
+      }();
+
+      final rec = html.MediaRecorder(canvas.captureStream(30), {'mimeType': mime, 'videoBitsPerSecond': 4500000});
       final chunks = <html.Blob>[];
       rec.addEventListener('dataavailable', (e) {
         final d = (e as html.BlobEvent).data;
@@ -2999,74 +3044,188 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         if (!stopped.isCompleted) stopped.complete();
       });
 
-      final rng = Random(11);
-      final stars = [
-        for (var i = 0; i < 46; i++)
-          (
-            x: rng.nextDouble() * cw,
-            y: rng.nextDouble() * ch,
-            r: 2.0 + rng.nextDouble() * 5,
-            ph: rng.nextDouble() * 6.28,
-            sp: 1.5 + rng.nextDouble() * 2.5,
-          ),
+      final acc = _theme.accent;
+      String rgba(Color c, double a) => 'rgba(${c.red},${c.green},${c.blue},${a.toStringAsFixed(3)})';
+      final mood = _currentMood;
+      final rng = Random(23);
+      final bx = rect.left * s, by = rect.top * s, bw = rect.width * s, bh = rect.height * s, br = rad * s;
+      const bs = 44.0;
+      const neon = [Color(0xFF29E3FF), Color(0xFFFF3DA8), Color(0xFFFFD43B), Color(0xFF6BFF8F), Color(0xFFB07BFF), Color(0xFFFF9A3D)];
+      final spark = [for (var i = 0; i < 26; i++) (x: rng.nextDouble() * cw, y: rng.nextDouble() * ch * 0.8, r: 4 + rng.nextDouble() * 8, ph: rng.nextDouble() * 6.28, sp: 1 + rng.nextDouble() * 2)];
+      final flies = [for (var i = 0; i < 16; i++) (x: rng.nextDouble() * cw, y: ch * (0.3 + rng.nextDouble() * 0.6), ph: rng.nextDouble() * 6.28, sp: 0.6 + rng.nextDouble())];
+      final leaves = [for (var i = 0; i < 7; i++) (x: rng.nextDouble() * cw, y: rng.nextDouble() * ch, ph: rng.nextDouble() * 6.28, sp: 0.6 + rng.nextDouble() * 0.8)];
+      final bokeh = [for (var i = 0; i < 8; i++) (x: rng.nextDouble() * cw, y: rng.nextDouble() * ch * 0.85, r: 30 + rng.nextDouble() * 60, ph: rng.nextDouble() * 6.28)];
+      final pieces = [
+        for (var i = 0; i < 4; i++) (left: i.isEven, off: i * 520.0, col: neon[rng.nextInt(neon.length)], shape: i % 2 == 0 ? <int>[0, 1, 2, 4] : <int>[0, 1, 3, 4]),
       ];
-      final spark = _cssHex(_theme.accent);
+
+      void rrPath(double x, double y, double w, double h, double r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      void plus(double x, double y, double r) {
+        ctx.fillRect(x - r, y - r * 0.18, r * 2, r * 0.36);
+        ctx.fillRect(x - r * 0.18, y - r, r * 0.36, r * 2);
+      }
+
+      // 보드 뒤쪽에 깔리는 배경 효과
+      void overlayBack(double t) {
+        switch (mood) {
+          case 'manifestation': // 무대 조명이 은은하게 숨 쉰다
+            final p = 0.5 + 0.5 * sin(t * 1.5);
+            final g = ctx.createRadialGradient(cw / 2, 0, 10, cw / 2, 0, 900 * s);
+            g.addColorStop(0, rgba(acc, 0.07 + 0.10 * p));
+            g.addColorStop(1, rgba(acc, 0));
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, cw, 1100 * s);
+          case 'soft_life': // 동그라미 보케가 천천히 맥동
+            for (final b in bokeh) {
+              final g = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r * s * 1.4);
+              final a = 0.07 + 0.08 * (0.5 + 0.5 * sin(t * 0.9 + b.ph));
+              g.addColorStop(0, 'rgba(255,233,184,${a.toStringAsFixed(3)})');
+              g.addColorStop(1, 'rgba(255,233,184,0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(b.x - b.r * 2 * s, b.y - b.r * 2 * s, b.r * 4 * s, b.r * 4 * s);
+            }
+          case 'that_girl': // 진행 링이 차오른다
+            final p = min(1.0, t / 2.6);
+            final e = 1 - pow(1 - p, 3).toDouble();
+            ctx
+              ..lineWidth = 16 * s
+              ..lineCap = 'round'
+              ..strokeStyle = rgba(acc, 0.5);
+            ctx.beginPath();
+            ctx.arc(1080 * 0.85 * s, 1920 * 0.112 * s, 96 * s, -pi / 2, -pi / 2 + 2 * pi * 0.75 * e);
+            ctx.stroke();
+          case 'cyber_dream': // 테트리스 블록이 칸 단위로 떨어진다
+            for (final pc in pieces) {
+              final y = ((t * 190 * s + pc.off * s) % (ch + 240 * s)) - 160 * s;
+              final yy = (y / (bs * s)).floorToDouble() * bs * s;
+              final px = pc.left ? 22 * s : cw - (22 + 3 * bs) * s;
+              ctx.fillStyle = rgba(pc.col, 0.62);
+              for (final idx in pc.shape) {
+                final cx = idx % 3, cy = idx ~/ 3;
+                final x0 = px + cx * bs * s, y0 = yy + cy * bs * s;
+                ctx.fillRect(x0 + 2 * s, y0 + 2 * s, bs * s - 4 * s, bs * s - 4 * s);
+                ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                ctx.fillRect(x0 + 2 * s, y0 + 2 * s, bs * s - 4 * s, 8 * s);
+                ctx.fillStyle = rgba(pc.col, 0.62);
+              }
+            }
+          case 'wanderlust': // 점선 여행 경로가 흘러가고 작은 점이 따라 날아간다
+            final x0 = 70 * s, y0 = 1920 * 0.86 * s;
+            final c1x = 1080 * 0.1 * s, c1y = 1920 * 0.55 * s;
+            final c2x = 1080 * 0.9 * s, c2y = 1920 * 0.6 * s;
+            final x3 = (1080 - 70) * s, y3 = 1920 * 0.12 * s;
+            ctx
+              ..setLineDash([16 * s, 14 * s])
+              ..lineDashOffset = -t * 34 * s
+              ..lineWidth = 4 * s
+              ..strokeStyle = rgba(acc, 0.34);
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x3, y3);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            final u = (t * 0.16) % 1.0, v = 1 - u;
+            final px = v * v * v * x0 + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * x3;
+            final py = v * v * v * y0 + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * y3;
+            final g = ctx.createRadialGradient(px, py, 1, px, py, 26 * s);
+            g.addColorStop(0, rgba(acc, 0.9));
+            g.addColorStop(1, rgba(acc, 0));
+            ctx.fillStyle = g;
+            ctx.fillRect(px - 30 * s, py - 30 * s, 60 * s, 60 * s);
+        }
+      }
+
+      // 보드 앞으로 떠다니는 효과
+      void overlayFront(double t) {
+        switch (mood) {
+          case 'manifestation': // 금빛 반짝임이 제자리에서 깜빡
+            for (final sp in spark) {
+              final a = max(0.0, sin(t * sp.sp + sp.ph));
+              if (a < 0.05) continue;
+              ctx.fillStyle = rgba(acc, a * 0.8);
+              plus(sp.x, sp.y, sp.r * s * 1.4);
+            }
+          case 'soft_life': // 반딧불 + 떨어지는 잎
+            for (final f in flies) {
+              final fx = f.x + sin(t * 0.5 * f.sp + f.ph) * 34 * s, fy = f.y + cos(t * 0.4 * f.sp + f.ph) * 26 * s;
+              final a = 0.25 + 0.75 * max(0.0, sin(t * 1.3 * f.sp + f.ph * 2));
+              final g = ctx.createRadialGradient(fx, fy, 0.5, fx, fy, 16 * s);
+              g.addColorStop(0, 'rgba(255,236,160,${a.toStringAsFixed(3)})');
+              g.addColorStop(1, 'rgba(255,224,138,0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(fx - 18 * s, fy - 18 * s, 36 * s, 36 * s);
+            }
+            for (final l in leaves) {
+              final ly = ((l.y + t * 46 * s * l.sp) % (ch + 80 * s)) - 40 * s;
+              final lx = l.x + sin(t * 0.8 + l.ph) * 36 * s;
+              ctx.save();
+              ctx.translate(lx, ly);
+              ctx.rotate(t * 0.6 + l.ph);
+              ctx.fillStyle = 'rgba(134,169,138,0.5)';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, 14 * s, 6 * s, 0, 0, 2 * pi, false);
+              ctx.fill();
+              ctx.restore();
+            }
+          default:
+            break;
+        }
+      }
+
       const totalMs = 5000;
       final sw = Stopwatch()..start();
       final finished = Completer<void>();
       void frame(num _) {
-       try {
-        final t = sw.elapsedMilliseconds;
-        final p = (t / totalMs).clamp(0.0, 1.0);
-        final zoom = 1.0 + 0.045 * p; // 천천히 다가오는 줌
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 1;
-        ctx.clearRect(0, 0, cw, ch);
-        ctx.translate(cw / 2, ch / 2);
-        ctx.scale(zoom, zoom);
-        ctx.translate(-cw / 2, -ch / 2);
-        ctx.drawImageScaled(img, 0, 0, cw, ch);
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (final s in stars) {
-          final a = max(0.0, sin(t / 1000 * s.sp + s.ph));
-          if (a < 0.05) continue;
-          ctx.globalAlpha = a * 0.9;
-          ctx.fillStyle = (s.r > 4) ? '#ffffff' : spark;
-          // 십자 반짝이 — 천천히 위로 떠오른다
-          final sy = (((s.y - t * 0.045 * s.sp) % ch) + ch) % ch;
-          ctx.fillRect(s.x - s.r, sy - s.r * 0.18, s.r * 2, s.r * 0.36);
-          ctx.fillRect(s.x - s.r * 0.18, sy - s.r, s.r * 0.36, s.r * 2);
+        try {
+          final tm = sw.elapsedMilliseconds;
+          final t = tm / 1000.0;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.drawImageScaled(tplImg, 0, 0, cw, ch);
+          overlayBack(t);
+          if (haveBoard && boardCv != null) {
+            ctx.save();
+            rrPath(bx + 5 * s, by + 5 * s, bw - 10 * s, bh - 10 * s, max(2.0, br - 5 * s));
+            ctx.clip();
+            ctx.drawImageScaled(boardCv!, bx + 5 * s, by + 5 * s, bw - 10 * s, bh - 10 * s);
+            ctx.restore();
+          }
+          overlayFront(t);
+          if (tm < totalMs) {
+            html.window.requestAnimationFrame(frame);
+          } else if (!finished.isCompleted) {
+            finished.complete();
+          }
+        } catch (err) {
+          html.window.console.log('[video] frame error $err');
+          if (!finished.isCompleted) finished.completeError(err);
         }
-        ctx.globalAlpha = 1;
-        if (t < totalMs) {
-          html.window.requestAnimationFrame(frame);
-        } else if (!finished.isCompleted) {
-          finished.complete();
-        }
-       } catch (err) {
-        html.window.console.log('[video] frame error $err');
-        if (!finished.isCompleted) finished.completeError(err);
-       }
       }
 
       rec.start();
-      html.window.console.log('[video] recording');
       html.window.requestAnimationFrame(frame);
-      await finished.future.timeout(const Duration(seconds: 20));
+      await finished.future.timeout(const Duration(seconds: 25));
+      capturing = false;
       rec.stop();
       await stopped.future.timeout(const Duration(seconds: 10));
-      html.window.console.log('[video] stopped, chunks ${chunks.length}');
       html.Url.revokeObjectUrl(url);
 
       final type = mime.split(';').first;
       final blob = html.Blob(chunks, type);
       final reader = html.FileReader()..readAsArrayBuffer(blob);
       await reader.onLoadEnd.first.timeout(const Duration(seconds: 10));
-      html.window.console.log('[video] blob size ${blob.size}');
       final res = reader.result;
-      final Uint8List bytes = res is Uint8List
-          ? res
-          : Uint8List.view(res as ByteBuffer);
+      final Uint8List bytes = res is Uint8List ? res : Uint8List.view(res as ByteBuffer);
       final ext = type.contains('mp4') ? 'mp4' : 'webm';
       if (mounted) setState(() => _isExporting = false);
       _showVideoPreview(bytes, type, ext);
