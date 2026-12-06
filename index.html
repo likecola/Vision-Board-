@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/Vision-Board-/">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="질문 3개에 답하면 내 분위기에 맞는 보드가 만들어져요. 사진만 채우면 끝!">
+
+  <!-- Link previews (KakaoTalk, Instagram DM, iMessage, X, Slack…) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="2027 Vision Board">
+  <meta property="og:title" content="나만의 2027년 비전보드 만들기 ✦">
+  <meta property="og:description" content="질문 3개에 답하면 내 분위기에 맞는 보드가 만들어져요. 사진만 채우면 끝!">
+  <meta property="og:url" content="https://likecola.github.io/Vision-Board-/">
+  <meta property="og:image" content="https://likecola.github.io/Vision-Board-/og-image.png?v=3">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="나만의 2027년 비전보드 만들기 ✦">
+  <meta name="twitter:description" content="질문 3개에 답하면 내 분위기에 맞는 보드가 만들어져요. 사진만 채우면 끝!">
+  <meta name="twitter:image" content="https://likecola.github.io/Vision-Board-/og-image.png?v=3">
+  <meta name="theme-color" content="#0b0717">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Vision Board">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>2027 Vision Board</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0717; }
+    #boot-loading {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(120% 90% at 50% 0%, #24123f 0%, #0b0717 65%);
+      color: #cf8bff; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: 3px;
+      animation: bootBlink 1.1s steps(1) infinite; z-index: 0;
+    }
+    @keyframes bootBlink { 50% { opacity: .25; } }
+  </style>
+</head>
+<body>
+  <div id="boot-loading">LOADING...</div>
+  <script>
+    // Anonymous visit + event counters via GoatCounter (https://www.goatcounter.com).
+    // Put your site code here (the "xxx" of xxx.goatcounter.com). Leave it empty to turn counting off.
+    var VB_GOATCOUNTER = 'visionboard2027';
+    window.vbTrack = function (name) {
+      try {
+        if (window.goatcounter && window.goatcounter.count) {
+          window.goatcounter.count({ path: name, title: name, event: true });
+        }
+      } catch (e) {}
+    };
+    if (VB_GOATCOUNTER) {
+      var gc = document.createElement('script');
+      gc.async = true;
+      gc.src = 'https://gc.zgo.at/count.js';
+      gc.setAttribute('data-goatcounter', 'https://' + VB_GOATCOUNTER + '.goatcounter.com/count');
+      document.body.appendChild(gc);
+    }
+  </script>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('boot-loading');
+      if (el) el.remove();
+    });
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js?v=1206-1744" async></script>
+</body>
+</html>
