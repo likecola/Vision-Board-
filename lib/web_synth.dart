@@ -3,10 +3,8 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 
-// ─────────────────────────────────────────────
 // WebAudio 바인딩 (dart:js_interop)
 // Dart 3.11에서는 dart:web_audio / dart:js_util 이 제거되어 직접 선언한다.
-// ─────────────────────────────────────────────
 @JS('AudioContext')
 extension type WebAudioContext._(JSObject _) implements JSObject {
   external factory WebAudioContext();
@@ -132,7 +130,7 @@ class WebSynth {
     tone(140, .07, 'square', .12);
   }
 
-  // ── 인트로 시퀀스 효과음 (INTRO_SPEC "사운드" 표) ──
+  // ── 인트로 효과음 ──
   void boot() {
     tone(523, .09, 'square', .1);
     tone(784, .14, 'square', .1, delay: .08);

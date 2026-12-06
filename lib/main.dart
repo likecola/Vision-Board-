@@ -26,7 +26,7 @@ part 'src/particles.dart';
 part 'src/card_painters.dart';
 part 'src/export.dart';
 
-// ★ 공유 링크 해시 — Flutter 라우터가 URL을 덮어쓰기 전에 main()에서 캡처
+// 공유 링크 해시 — Flutter 라우터가 URL을 덮어쓰기 전에 main()에서 캡처
 String initialUrlHash = '';
 
 /// 보드 로딩이 끝나면 true — 인트로의 HELLO 단계 진입 조건.
@@ -119,8 +119,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   List<BoardCard> cards = [];
   BoardBackground background = BoardBackground();
   int? selectedIndex;
-  int? draggingIndex; // ★ 드래그 중인 카드 (들어올리기 효과용)
-  int? spawnIndex; // ★ 방금 추가된 카드 (뱉어내는 등장 효과용)
+  int? draggingIndex; // 드래그 중인 카드 (들어올리기 효과용)
+  int? spawnIndex; // 방금 추가된 카드 (뱉어내는 등장 효과용)
   bool isLoading = true;
   bool _animStarted = false;
   bool _isExporting = false;
@@ -135,12 +135,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       _gDx = 0,
       _gDy = 0;
 
-  // ★ DREAM OS 진단 (심리테스트) 상태
+  // 무드 찾기(퀴즈) 상태
   bool _showQuiz = false;
   String? _myResultMood; // 저장된 내 진단 결과 (궁합 계산용)
   final _diagController = DiagnosisController();
 
-  // ★ 공유 보드 뷰 상태
+  // 옛 공유 링크로 열었을 때의 상태
   bool _isSharedView = false;
   bool _sharedBannerOpen = true; // 처음엔 크게, 몇 초 뒤 작은 버튼으로 접힌다
   String? _sharedResultMood; // 공유한 사람의 진단 결과
@@ -149,19 +149,18 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Set<String> _assetKeys = const {};
   bool _hasAsset(String? path) => path != null && _assetKeys.contains(path);
 
-  // ★ 사운드는 인트로와 공유하는 WebSynth를 쓴다 (lib/web_synth.dart)
+  // 사운드는 인트로와 공유하는 WebSynth를 쓴다 (lib/web_synth.dart)
   bool get _soundOn => WebSynth.instance.enabled;
 
   final GlobalKey _boardKey = GlobalKey();
   late AnimationController _introController;
   late AnimationController _floatController;
   late AnimationController _neonController;
-  late AnimationController _spotlightController; // ★ 스포트라이트 애니메이션
-  late AnimationController _selectScaleController; // ★ 선택 카드 확대 애니메이션
-  late AnimationController
-  _moodTransitionController; // ★ 무드 전환 트랜지션 (카트리지 교체 느낌)
-  late AnimationController _spawnController; // ★ 새 카드 뱉어내는 등장 애니메이션
-  late AnimationController _savePulseController; // ★ 저장 시 화면 펄스 효과
+  late AnimationController _spotlightController; // 스포트라이트 애니메이션
+  late AnimationController _selectScaleController; // 선택 카드 확대 애니메이션
+  late AnimationController _moodTransitionController; // 무드 전환 트랜지션 (카트리지 교체 느낌)
+  late AnimationController _spawnController; // 새 카드 뱉어내는 등장 애니메이션
+  late AnimationController _savePulseController; // 저장 시 화면 펄스 효과
   final List<double> _floatOffsets = [];
 
   MoodTheme get _theme =>
@@ -563,7 +562,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   };
 
   static final moodBackgrounds = {
-    // Claude Design 팔레트 기반 — radial gradient 스타일
+    // 팔레트 기반 방사형 그라디언트
     'manifestation': BoardBackground(
       type: BgType.gradient,
       color1: 0xFF271447,
@@ -754,7 +753,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     }
   }
 
-  // ★ 새 카드 추가 시 "뱉어내는" 등장 애니메이션 트리거
+  // 새 카드 추가 시 "뱉어내는" 등장 애니메이션 트리거
   void _triggerSpawnAnimation(int index) {
     setState(() => spawnIndex = index);
     _spawnController.forward(from: 0).then((_) {
@@ -762,7 +761,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     });
   }
 
-  // ★ D-PAD로 카드 이동
+  // D-PAD로 카드 이동
   void _moveSelectedCard(double dx, double dy) {
     if (_showQuiz) {
       _diagController.press(
@@ -799,7 +798,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     final savedLang = prefs.getString('lang');
     if (savedLang == 'en' || savedLang == 'ko') appLang.value = savedLang!;
 
-    // ★ 공유 링크(#b=)로 들어온 경우 — 공유된 보드를 우선 표시
+    // 공유 링크(#b=)로 들어온 경우 — 공유된 보드를 우선 표시
     if (_loadFromHash()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Future.delayed(const Duration(milliseconds: 100), () {
@@ -813,7 +812,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     if (savedBg != null) {
       background = BoardBackground.fromJson(jsonDecode(savedBg));
     }
-    // ★ 무드(콘솔 스킨)도 보드와 함께 복원
+    // 무드(콘솔 스킨)도 보드와 함께 복원
     final savedMood = prefs.getString('current_mood');
     if (savedMood != null && moodThemes.containsKey(savedMood)) {
       _currentMood = savedMood;
@@ -857,9 +856,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Rect _storyBoardRect = Rect.zero;
   double _storyBoardRadius = 0;
 
-  // ─────────────────────────────────────────────
-  // ★ DREAM OS 진단 — lib/diagnosis.dart 의 DiagnosisScreen을 연결한다.
-  // ─────────────────────────────────────────────
+  // 무드 찾기(퀴즈) — lib/diagnosis.dart 의 DiagnosisScreen 연결
 
   bool _showBoardTour = false;
   // 퀴즈를 끝내거나 건너뛴 뒤에만 무드 버튼을 보여 준다 (처음엔 기본 보드만)
@@ -1104,11 +1101,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     _selectCard(null);
   }
 
-  // ─────────────────────────────────────────────
-  // ★ 공유 링크 — 보드 상태를 URL 해시(#b=)에 직렬화
-  // 업로드한 base64 이미지는 제외 (URL 길이 제한)
-  // ─────────────────────────────────────────────
-
+  // 옛 공유 링크(#b=...) 열기. 새 링크는 더 만들지 않고, 이미 퍼진 링크만 읽는다.
+  // (사진은 링크에 담기지 않아 빈 사진 칸으로 보인다)
   bool _loadFromHash() {
     final live = html.window.location.hash;
     final hash = live.startsWith('#b=') ? live : initialUrlHash;
@@ -1207,7 +1201,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
     _selectCard(null);
 
-    // ★ 카트리지 교체 트랜지션
+    // 카트리지 교체 트랜지션
     // 1. 암전 (350ms) → 2. 콘텐츠 교체 → 3. 밝아짐 (350ms) → 4. 인트로 애니메이션
     _moodTransitionController.duration = const Duration(milliseconds: 350);
     _moodTransitionController.forward(from: 0).then((_) {
@@ -1572,7 +1566,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 카드 편집 핸들 (선택 시 카드 주변에 표시)
+  // 카드 편집 핸들 (선택 시 카드 주변에 표시)
   Widget _handle({
     required IconData icon,
     required Color bg,
@@ -1907,7 +1901,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     }
   }
 
-  // ★ Claude Design: 상단 바
+  // 상단 바
   Widget _buildGameHeader() {
     // 휴대폰 폭에서는 무드 이름과 장식 LED를 줄여 한 줄에 맞춘다.
     final compact = MediaQuery.of(context).size.width < 560;
@@ -2031,7 +2025,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               // 상태 LED 3개
               Row(
                 children: [
-                  // ★ 사운드 토글
+                  // 사운드 토글
                   GestureDetector(
                     onTap: () {
                       setState(
@@ -2105,7 +2099,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ Claude Design: 베젤
+  // 베젤
   Widget _buildScreenBezel({required Widget child}) {
     return AnimatedBuilder(
       animation: _savePulseController,
@@ -2116,7 +2110,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            color: _theme.screenBorder, // bezel color
+            color: _theme.screenBorder,
             boxShadow: [
               // inset 효과를 outer shadow로 표현
               BoxShadow(
@@ -2184,9 +2178,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ─────────────────────────────────────────────
-  // ★ 공유 보드 배너 (친구 링크로 들어왔을 때)
-  // ─────────────────────────────────────────────
+  // 공유 보드 배너 (친구 링크로 들어왔을 때)
   Widget _buildSharedBanner() {
     final t = _theme;
     if (!_sharedBannerOpen) {
@@ -2311,7 +2303,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 보드 화면(베젤 + 보드) — 가로/세로 레이아웃이 공유한다.
+  // 보드 화면(베젤 + 보드) — 가로/세로 레이아웃이 공유한다.
   Widget _buildBoardScreen() {
     return _buildScreenBezel(
       child: LayoutBuilder(
@@ -2615,7 +2607,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                             accent2: _theme.accent2,
                           ),
                         ),
-                        // ★ bloom (HTML: mix-blend-mode:screen)
+                        // 블룸: 화면 합성으로 밝은 부분만 더한다
                         Positioned.fill(
                           child: IgnorePointer(
                             child: AnimatedBuilder(
@@ -2636,7 +2628,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                             ),
                           ),
                         ),
-                        // ★ vignette (inset 방식 - 가장자리만 어둡게)
+                        // vignette (inset 방식 - 가장자리만 어둡게)
                         Positioned.fill(
                           child: IgnorePointer(
                             child: DecoratedBox(
@@ -2652,7 +2644,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                             ),
                           ),
                         ),
-                        // ★ 상단 유리 반사광
+                        // 상단 유리 반사광
                         Positioned(
                           top: 0,
                           left: 0,
@@ -2684,7 +2676,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                     screenW,
                     screenH,
                   ),
-                // ★ 무드 전환 트랜지션 — RepaintBoundary 밖, 맨 위
+                // 무드 전환 트랜지션 — RepaintBoundary 밖, 맨 위
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _moodTransitionController,
@@ -2701,9 +2693,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                     ),
                   ),
                 ),
-                // ★ 공유 보드 배너 (친구 링크 뷰)
+                // 공유 보드 배너 (친구 링크 뷰)
                 if (_isSharedView && !_showQuiz) _buildSharedBanner(),
-                // ★ DREAM OS 진단 오버레이 — 항상 최상단
+                // DREAM OS 진단 오버레이 — 항상 최상단
                 if (_showBoardTour && !_showQuiz) _buildBoardTour(),
                 if (_showQuiz)
                   DiagnosisScreen(
@@ -3055,7 +3047,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 넓은 화면: 버튼은 항상 보드 아래에 — [D-PAD] [ 무드 + MENU ] [A/B] 한 줄
+  // 넓은 화면: 버튼은 항상 보드 아래에 — [D-PAD] [ 무드 + MENU ] [A/B] 한 줄
   Widget _buildLandscapeControls() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -3078,7 +3070,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 세로(휴대폰) 화면: 무드 → [D-PAD + 버튼 3×3]. 좁으면 줄바꿈.
+  // 세로(휴대폰) 화면: 무드 → [D-PAD + 버튼 3×3]. 좁으면 줄바꿈.
   Widget _buildGameButtons() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -3280,7 +3272,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     ),
   ]);
 
-  // ★ Claude Design 스타일 pill 무드 버튼
+  // pill 무드 버튼
   Widget _moodPillButton(String moodKey, String label) {
     final isActive = _currentMood == moodKey;
     final parts = label.split(' ');
@@ -3332,7 +3324,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ Claude Design D-PAD: 중앙 구슬 + 그라디언트 버튼
+  // D-PAD: 중앙 구슬 + 그라디언트 버튼
   Widget _build3DDPad() {
     const moveStep = 0.018;
     const size = 108.0;
@@ -3396,7 +3388,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               size: center,
             ),
           ),
-          // ★ 중앙 구슬 (Claude Design: radial gradient accent + glow)
+          // 중앙 구슬
           Center(
             child: AnimatedBuilder(
               animation: _neonController,
@@ -3449,7 +3441,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   @override
   Widget build(BuildContext context) {
-    // ★ 보드 로딩이 끝나면 인트로에 알린다 (HELLO 단계 진입 조건)
+    // 보드 로딩이 끝나면 인트로에 알린다 (HELLO 단계 진입 조건)
     if (!isLoading && !appReadyNotifier.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         appReadyNotifier.value = true;
@@ -3463,7 +3455,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     }
 
     return Scaffold(
-      // ★ Claude Design: page radial gradient (전체 배경)
+      // page radial gradient (전체 배경)
       backgroundColor: Colors.transparent,
       body: AnimatedContainer(
         duration: const Duration(milliseconds: 700),
@@ -3491,7 +3483,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ Claude Design: 게임기 본체 전체 (shell gradient + 나사 + 광택)
+  // 게임기 본체 전체 (shell gradient + 나사 + 광택)
   Widget _buildConsole() {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 700),
@@ -3526,7 +3518,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       ),
       child: Stack(
         children: [
-          // ★ 플라스틱 광택 (상단 + 하단 하이라이트)
+          // 플라스틱 광택 (상단 + 하단 하이라이트)
           Positioned.fill(
             child: IgnorePointer(
               child: Container(
@@ -3586,7 +3578,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 나사 4개 (Claude Design 스타일 - radial gradient)
+  // 나사 4개
   List<Widget> _buildScrews() {
     const s = 9.0;
     const pad = 14.0;
@@ -3829,7 +3821,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     }
   }
 
-  // ★ 에셋 없는 환경용 플레이스홀더 타일 (Claude Design HTML의 cardTile 스타일)
+  // 사진이 없을 때 보이는 빈 사진 칸
   Widget _placeholderTile({VoidCallback? onTap}) {
     final tile = Container(
       decoration: BoxDecoration(
@@ -3888,7 +3880,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // Claude Design 스타일 캡션 (무드별 사전 텍스트)
+  // 무드별 사진 캡션
   static const _captionSets = {
     'manifestation': [
       'DREAM HOME',
@@ -4697,7 +4689,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     );
   }
 
-  // ★ 좁은 화면(휴대폰)에서 카드 폭이 줄어도 글자가 잘리지 않도록,
+  // 좁은 화면(휴대폰)에서 카드 폭이 줄어도 글자가 잘리지 않도록,
   // 최소 기준 크기로 그린 뒤 비율을 유지한 채 축소한다.
   Widget _buildSpecialTextCard({
     required String text,

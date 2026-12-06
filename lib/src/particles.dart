@@ -1,11 +1,10 @@
 // 무드별 파티클 효과
 part of '../main.dart';
 
-// ★ 파티클 종류
-// ★ HTML 원본과 동일한 파티클 타입
+// 파티클 종류
 enum PType { star, dust, gold, glitch, bubble }
 
-// ★ 무드별 파티클 설정 (HTML 원본과 동일)
+// 무드별 파티클 설정
 class MoodParticleConfig {
   final PType ptype;
   final Color accent;
@@ -17,8 +16,6 @@ class MoodParticleConfig {
   });
 }
 
-// particleConfigs는 MoodTheme에서 직접 꺼냄 — 별도 map 불필요
-// ptype 매핑
 const moodPTypes = {
   'manifestation': PType.star,
   'soft_life': PType.dust,
@@ -27,7 +24,7 @@ const moodPTypes = {
   'wanderlust': PType.bubble,
 };
 
-// ★ HTML 원본 Particle 구조 (픽셀 단위)
+// 파티클 하나의 상태 (픽셀 단위)
 class HParticle {
   double x, y;
   double s; // star/gold: size, dust/bubble: radius
@@ -56,7 +53,7 @@ class HParticle {
   });
 }
 
-// ★ 화면 전체 떠다니는 파티클 레이어 (HTML 원본 로직)
+// 화면 전체에 떠다니는 파티클 레이어
 class ParticleOverlay extends StatefulWidget {
   final String mood;
   final Color accent;
@@ -82,7 +79,7 @@ class _ParticleOverlayState extends State<ParticleOverlay>
   @override
   void initState() {
     super.initState();
-    // HTML 원본: requestAnimationFrame 루프 → 60fps로 맞춤
+    // 60fps 기준으로 움직임을 맞춘다
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 60),
@@ -225,7 +222,7 @@ class _ParticleOverlayState extends State<ParticleOverlay>
   }
 }
 
-// ★ HTML 원본 drawParticles 로직을 그대로 포팅
+// 파티클 그리기
 class HParticlePainter extends CustomPainter {
   final List<HParticle> particles;
   final PType ptype;
@@ -244,13 +241,12 @@ class HParticlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final time = DateTime.now().millisecondsSinceEpoch / 1000.0;
-    final dt = 1.0; // 프레임당 픽셀 이동량 (HTML 원본: rAF 60fps 기준)
+    final dt = 1.0; // 프레임당 이동 픽셀량 (60fps 기준)
 
     for (int i = 0; i < particles.length; i++) {
       final p = particles[i];
 
       if (ptype == PType.star || ptype == PType.gold) {
-        // HTML: p.y -= p.vy; if(p.y < -12){ p.y = h+12; p.x = random*w; }
         p.y -= p.vy * dt;
         if (p.y < -12) {
           p.y = h + 12;
@@ -294,7 +290,6 @@ class HParticlePainter extends CustomPainter {
         canvas.drawPath(path, Paint()..color = fillColor.withOpacity(al));
         canvas.restore();
       } else if (ptype == PType.dust) {
-        // HTML: p.x += p.vx; p.y += p.vy; wrap around
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (p.x < -30) p.x = w + 30;
@@ -310,7 +305,6 @@ class HParticlePainter extends CustomPainter {
           Paint()..color = fillColor.withOpacity(al.clamp(0.0, 1.0)),
         );
       } else if (ptype == PType.glitch) {
-        // HTML: p.t -= 1; if(p.t<=0) regenerate
         p.t -= dt;
         if (p.t <= 0) {
           p.x = Random().nextDouble() * w;
@@ -326,7 +320,6 @@ class HParticlePainter extends CustomPainter {
         );
       } else {
         // bubble
-        // HTML: p.y -= p.vy; p.x += sin(time*p.wob+p.ph)*0.5;
         p.y -= p.vy * dt;
         p.x += sin(time * p.wob + p.ph) * 0.5;
         if (p.y < -p.s) {
@@ -342,7 +335,7 @@ class HParticlePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.0,
         );
-        // 하이라이트 (HTML: accent2 dot)
+        // 하이라이트 점 (보조색)
         canvas.drawCircle(
           Offset(p.x - p.s * .3, p.y - p.s * .3),
           p.s * .18,

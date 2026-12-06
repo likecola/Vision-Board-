@@ -9,12 +9,10 @@ import 'intro.dart' show Mascot;
 import 'fonts.dart';
 import 'web_synth.dart';
 
-// ─────────────────────────────────────────────────────────────
-// DREAM OS 진단 — "꾸미기가 곧 테스트"
+// 무드 찾기(퀴즈) 화면
 //
-// 안내(스텔라) → 3라운드(카드 6장 중 2장) → 분석 → 수집 카드 형태의 결과.
-// 콘솔의 D-패드 / A / B 와 키보드, 터치 모두로 조작한다.
-// ─────────────────────────────────────────────────────────────
+// 안내 → 3라운드(카드 6장 중 2장) → 분석 → 결과.
+// 콘솔의 D-패드 / A / B, 키보드, 터치로 모두 조작할 수 있다.
 
 enum DiagKey { up, down, left, right, a, b }
 
@@ -540,7 +538,6 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  // ─────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;

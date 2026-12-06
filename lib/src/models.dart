@@ -2,22 +2,22 @@
 part of '../main.dart';
 
 class MoodTheme {
-  final Color deviceBg; // shell1
-  final Color deviceBg2; // shell2
-  final Color deviceBorder; // shellHi
-  final Color screenBorder; // bezel
-  final Color accent; // accent
-  final Color accent2; // accent2
+  final Color deviceBg;
+  final Color deviceBg2;
+  final Color deviceBorder;
+  final Color screenBorder;
+  final Color accent;
+  final Color accent2;
   final Color accentDim;
-  final Color buttonBg; // btnFace
-  final Color buttonBorder; // btnEdge
+  final Color buttonBg;
+  final Color buttonBorder;
   final Color buttonTop;
   final Color buttonSide;
-  final Color textPrimary; // text
-  final Color textSecondary; // muted
-  final Color cardFrame; // cardFrame
-  final Color glowColor; // glow
-  final Color vigColor; // vignette
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color cardFrame;
+  final Color glowColor;
+  final Color vigColor;
 
   const MoodTheme({
     required this.deviceBg,
@@ -40,7 +40,7 @@ class MoodTheme {
 }
 
 const moodThemes = {
-  // ✨ Manifestation — 딥 퍼플/핑크, 화려하고 폭발적
+  // 개척자 (manifestation) — 딥 퍼플/핑크
   'manifestation': MoodTheme(
     deviceBg: Color(0xFF3a2566),
     deviceBg2: Color(0xFF1d1138),
@@ -59,7 +59,7 @@ const moodThemes = {
     glowColor: Color(0x80cf8bff),
     vigColor: Color(0xA60a041e),
   ),
-  // 🌿 Soft Life — 베이지/크림/테라코타
+  // 관찰자 (soft_life) — 베이지/크림/테라코타
   'soft_life': MoodTheme(
     deviceBg: Color(0xFFe6d4b6),
     deviceBg2: Color(0xFFc3a87f),
@@ -78,7 +78,7 @@ const moodThemes = {
     glowColor: Color(0x73b06a44),
     vigColor: Color(0x66785f3c),
   ),
-  // 💪 That Girl — 블랙/골드, 미니멀
+  // 실천가 (that_girl) — 블랙/골드
   'that_girl': MoodTheme(
     deviceBg: Color(0xFF211e19),
     deviceBg2: Color(0xFF0c0b09),
@@ -97,7 +97,7 @@ const moodThemes = {
     glowColor: Color(0x80cba24f),
     vigColor: Color(0xC8000000),
   ),
-  // 🌀 Cyber Dream — 딥네이비/시안/핑크 네온
+  // 창작자 (cyber_dream) — 딥네이비/시안/핑크 네온
   'cyber_dream': MoodTheme(
     deviceBg: Color(0xFF0e1c3c),
     deviceBg2: Color(0xFF050a1c),
@@ -116,7 +116,7 @@ const moodThemes = {
     glowColor: Color(0xBF2fe6ff),
     vigColor: Color(0xB202060f),
   ),
-  // 🌍 Wanderlust — 딥틸/아쿠아
+  // 탐험가 (wanderlust) — 딥틸/아쿠아
   'wanderlust': MoodTheme(
     deviceBg: Color(0xFF15414f),
     deviceBg2: Color(0xFF0a2330),

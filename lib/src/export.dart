@@ -293,24 +293,18 @@ extension _ExportActions on _VisionBoardPageState {
     html.Url.revokeObjectUrl(url);
   }
 
-  // ─────────────────────────────────────────────
-  // ★ 사운드 — 공용 WebSynth로 위임 (브라우저 autoplay 정책상 첫 클릭 후부터 소리남)
-  // ─────────────────────────────────────────────
+  // 사운드 — 공용 WebSynth로 위임 (브라우저 autoplay 정책상 첫 클릭 후부터 소리남)
   void _buttonBlip() => WebSynth.instance.buttonBlip();
   void _dpadBlip() => WebSynth.instance.dpadBlip();
   void _pickBlip(bool on) => WebSynth.instance.pickBlip(on);
   void _moodChime(String key) => WebSynth.instance.moodChime(key);
 
-  // ─────────────────────────────────────────────
-  // ★ 스토리 export — 보드 캡처를 1080×1920 세로 프레임에 합성
+  // 스토리 export — 보드 캡처를 1080×1920 세로 프레임에 합성
   // 인스타 스토리 공유용
-  // ─────────────────────────────────────────────
   Future<Uint8List?> _renderStoryPng() => _composeShareImage(story: true);
 
-  // ─────────────────────────────────────────────
-  // ★ 내보내기 이미지 — 무드마다 다른 글꼴·배경·테두리
+  // 내보내기 이미지 — 무드마다 다른 글꼴·배경·테두리
   // 구성: 머리말(2027 · VISION BOARD · D-day) → 큰 보드 → 무드 설명(이름·유형·설명·해시태그)
-  // ─────────────────────────────────────────────
   _ExportStyle _exportStyleFor(String mood) {
     TextStyle fb(TextStyle s) =>
         s.copyWith(fontFamilyFallback: const [kFullJuaFamily]);

@@ -1,50 +1,52 @@
 # 2027 Vision Board ✨
 
-**▶ [바로 써 보기](https://likecola.github.io/Vision-Board-/)**
+**▶ [Try it live](https://likecola.github.io/Vision-Board-/)**
 
-비전보드가 막막한 사람을 위한 웹앱입니다. **질문 3개에 답하면 나에게 맞는 무드의 보드가 만들어지고, 사진만 채우면 완성**됩니다. 레트로 게임기 모양의 화면에서 마스코트 스텔라가 안내합니다.
+Vision boards are hard to start. This web app makes it easy: **answer 3 questions, get a board that fits your mood, then just fill in your photos.** A mascot named Stella guides you through a retro handheld-console screen.
 
-서버와 계정이 없고, 보드와 사진은 사용 중인 브라우저에만 저장됩니다.
+There is no server and no account. Your board and photos stay in your own browser.
+
+*(한국어 안내: [README.ko.md](README.ko.md))*
 
 ---
 
-## 사용 흐름
+## How it works
 
-1. **부팅 인트로** — PRESS START → 카트리지 → 스텔라 인사
-2. **무드 찾기** — 질문 3개, 질문마다 카드 2장 선택 (한국어 / English)
-3. **결과** — 성향 설명, 채우면 좋은 사진 팁, 무드별 비율, 최상의 조합
-4. **내 보드** — 사진 칸을 눌러 내 사진 올리기, 글귀 고치기(무드별 추천 문구), 끌어서 옮기기, 두 손가락으로 크기·각도 바꾸기
-5. **내보내기** — 스토리 이미지, 움직이는 스토리 영상, 보드 이미지를 저장하거나 공유
+1. **Boot intro** — PRESS START, a cartridge slides in, Stella says hello
+2. **Find your mood** — 3 questions, pick 2 cards on each (Korean / English)
+3. **Result** — your type, a tip on what photos to add, a mood breakdown, and your best combo
+4. **Your board** — tap a photo slot to add your own picture, edit text cards (with suggested phrases), drag to move, pinch with two fingers to resize and rotate
+5. **Export** — save or share a story image, an animated story video, or a board image
 
-## 다섯 가지 무드
+## The five moods
 
-| 무드 | 유형 | 내보내기 배경 |
+| Mood | Type | Export background |
 |---|---|---|
-| ✨ 개척자 | 선언하고 이루는 도전형 | 무대 조명, 산봉우리 |
-| 🌿 관찰자 | 평온과 나만의 속도를 택하는 휴식형 | 숲, 안개, 반딧불 |
-| 💪 실천가 | 루틴으로 쌓아가는 계획형 | 격자, 활동 링, 눈금자 |
-| 🔮 창작자 | 나만의 길을 만드는 창작형 | 네온 빛, 원근 격자, 회로선 |
-| 🌍 탐험가 | 경험을 찾아 떠나는 탐험형 | 여행 경로, 나침반 |
+| ✨ Pioneer (개척자) | Declares it, then makes it happen | Stage light, mountain peaks |
+| 🌿 Observer (관찰자) | Chooses calm and its own pace | Forest, mist, fireflies |
+| 💪 Doer (실천가) | Builds results with daily routines | Grid, activity rings, rulers |
+| 🔮 Maker (창작자) | Creates a path of their own | Neon glow, perspective grid, circuit lines |
+| 🌍 Explorer (탐험가) | Chases new places and experiences | Travel route, compass |
 
-코드 안의 키는 `manifestation`, `soft_life`, `that_girl`, `cyber_dream`, `wanderlust` 입니다.
+In code the keys are `manifestation`, `soft_life`, `that_girl`, `cyber_dream` and `wanderlust`.
 
-## 주요 기능
+## Features
 
-- **메뉴** — 추가 / 배경 / 무드 찾기 / 내보내기 / 새 보드. 처음 열면 각 버튼 설명이 나옵니다.
-- **2027 카운트다운** — 기기의 시간대 기준으로 2027년 1월 1일 0시까지
-- **내보내기**
-  - 스토리 이미지: 1080×1920 (9:16), 무드마다 다른 글꼴·배경·테두리
-  - 움직이는 스토리: 720×1280, 약 5초. 실제 보드 화면과 무드별 배경 효과가 함께 움직입니다. 브라우저에 따라 MP4 또는 WebM
-  - 보드 이미지: 고화질 PNG
-  - 저장 전에 미리보기, 지원하는 기기에서는 공유 창 열기
-- **효과음** — 오디오 파일 없이 WebAudio로 합성
-- **휴대폰 모드** — 안정성을 위해 일부 애니메이션과 블러를 줄입니다
+- **Menu** — Add / Background / Find mood / Export / New board. The first time you open it, a panel explains each button.
+- **2027 countdown** — counts down to 00:00 on 1 January 2027 in the device's own time zone
+- **Export**
+  - Story image: 1080×1920 (9:16), with a different font, background and border for each mood
+  - Animated story: 720×1280, about 5 seconds. The live board and mood-specific background motion are recorded together. MP4 or WebM depending on the browser
+  - Board image: a high-resolution PNG
+  - A preview before saving, and the device share sheet where available
+- **Sound effects** — synthesized with WebAudio, no audio files
+- **Phone mode** — some animations and blurs are reduced for stability
 
 ---
 
-## 개발
+## Development
 
-Flutter 3.41 / Dart 3.11, 웹 전용입니다 (`dart:html` 사용).
+Flutter 3.41 / Dart 3.11, web only (it uses `dart:html`).
 
 ```bash
 flutter pub get
@@ -52,49 +54,49 @@ flutter run -d chrome
 flutter test
 ```
 
-주소 뒤에 `?intro=0` 을 붙이면 인트로를 건너뜁니다.
+Add `?intro=0` to the URL to skip the intro.
 
-### 구조
+### Structure
 
 ```
 lib/
-├── main.dart               앱 시작, 보드 화면, 메뉴, 카드 편집
-├── src/                    main.dart 의 part 파일
-│   ├── models.dart             무드 테마, 카드·배경 모델
-│   ├── export.dart             스토리 이미지 · 영상 · PNG 만들기
-│   ├── console_widgets.dart    게임기 버튼
-│   ├── particles.dart          무드별 파티클
+├── main.dart               app entry, board screen, menu, card editing
+├── src/                    part files of main.dart
+│   ├── models.dart             mood themes, card and background models
+│   ├── export.dart             story image / video / PNG rendering
+│   ├── console_widgets.dart    console buttons
+│   ├── particles.dart          per-mood particles
 │   ├── background_painters.dart
-│   └── card_painters.dart      테이프 · 압정 · 핀
-├── intro.dart              부팅 인트로, 마스코트
-├── diagnosis.dart          퀴즈 화면
-├── diagnosis_data.dart     질문 · 무드 · 설명 문구
-├── countdown.dart          2027 카운트다운
-├── web_synth.dart          효과음 합성
-├── fonts.dart              한글 글꼴 불러오기
-└── build_info.dart         버전 표시, 가벼운 모드 판정
-tools/build_web.sh          배포용 빌드
+│   └── card_painters.dart      tape, pins, screen effects
+├── intro.dart              boot intro and mascot
+├── diagnosis.dart          quiz screen
+├── diagnosis_data.dart     questions, moods, copy
+├── countdown.dart          2027 countdown
+├── web_synth.dart          sound effect synthesis
+├── fonts.dart              loading the full Korean font
+└── build_info.dart         version label, light-mode detection
+tools/build_web.sh          release build
 ```
 
-### 문구를 바꿀 때
+### Changing copy
 
-앱에 들어 있는 `Jua` 글꼴은 일부 글자만 담은 서브셋입니다. 없는 글자는 실행 중에 전체 글꼴을 내려받아 채웁니다. **PRESS START 화면의 문구는 내려받기 전에 보이므로 서브셋에 있는 글자만 써야** 깨지지 않습니다.
+The bundled `Jua` font is a subset that contains only some Korean characters. Missing characters are filled in at runtime by downloading the full font. **Text on the PRESS START screen is shown before that download finishes, so it may only use characters that are in the subset**, or it will render broken.
 
-### 배포 (GitHub Pages)
+### Deploying (GitHub Pages)
 
-1. `lib/build_info.dart` 의 `kAppVersion` 을 올립니다.
-2. `./tools/build_web.sh` 를 실행합니다. 파일 이름에 빌드 번호를 붙여 옛 캐시가 남지 않게 합니다.
-3. `build/web` 의 내용에 `.nojekyll` 을 더해 `gh-pages` 브랜치로 올립니다.
-4. 앱 인트로 아래와 메뉴에 보이는 `v버전 · 빌드번호` 로 반영을 확인합니다.
+1. Bump `kAppVersion` in `lib/build_info.dart`.
+2. Run `./tools/build_web.sh`. It adds the build number to the file names so old caches are not reused.
+3. Push the contents of `build/web`, plus a `.nojekyll` file, to the `gh-pages` branch.
+4. Check that the `v<version> · <build>` label shown in the app matches.
 
 ---
 
-## 사진과 라이선스
+## Photos and licensing
 
-앱에는 사진을 넣지 않았습니다. 빈 사진 칸에 각자 자기 사진을 올려 씁니다.
+The app ships with no photos. Everyone adds their own to the empty photo slots.
 
-## 알려진 한계
+## Known limitations
 
-- 보드는 브라우저 저장공간에만 있어서 다른 기기로 옮겨지지 않습니다.
-- 휴대폰에서 만든 영상은 보드 안 움직임이 컴퓨터보다 적습니다.
-- 가로로 넓은 화면의 보드는 세로 이미지에서 작게 보입니다.
+- Boards live only in the browser's storage, so they do not move between devices.
+- On phones the recorded video shows less motion inside the board than on a computer.
+- A very wide board looks small in a vertical image.

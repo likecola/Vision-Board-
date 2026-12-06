@@ -1,7 +1,7 @@
 // 게임기 모양 버튼(둥근 A/B, 알약 버튼, D-pad)
 part of '../main.dart';
 
-// ★ 3D 버튼 위젯
+// 3D 버튼
 class GameButton3D extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
@@ -45,7 +45,7 @@ class _GameButton3DState extends State<GameButton3D> {
 
     Widget content;
     if (widget.isVertical && widget.icon != null) {
-      // Claude Design 스타일 수직 버튼 (아이콘 위 + 라벨 아래) — 면의 정중앙에 배치
+      // 아이콘 위 + 라벨 아래의 세로 버튼 — 면의 정중앙에 배치
       final fg = widget.isActive
           ? widget.theme.deviceBg
           : widget.theme.textPrimary;
@@ -163,7 +163,7 @@ class _GameButton3DState extends State<GameButton3D> {
   }
 }
 
-// ★ 콘솔 A / B 둥근 버튼 (진단 선택·취소, 보드에서는 카드 이동·해제)
+// 둥근 A / B 버튼 (퀴즈에서는 선택·취소, 보드에서는 카드 이동·해제)
 class RoundPadButton extends StatefulWidget {
   const RoundPadButton({
     super.key,
@@ -242,7 +242,7 @@ class _RoundPadButtonState extends State<RoundPadButton> {
   }
 }
 
-// ★ 작은 알약 버튼 (SELECT/START 느낌) — 콘솔 메뉴 버튼
+// 작은 알약 버튼 (SELECT/START 느낌) — 콘솔 메뉴 버튼
 class PadPillButton extends StatefulWidget {
   const PadPillButton({
     super.key,
@@ -313,7 +313,7 @@ class _PadPillButtonState extends State<PadPillButton> {
   }
 }
 
-// ★ 버튼 표면용 미세 스캔라인 텍스처 (가벼운 레트로 질감)
+// 버튼 표면의 미세한 스캔라인 질감
 class _ButtonScanlinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -330,7 +330,7 @@ class _ButtonScanlinePainter extends CustomPainter {
   bool shouldRepaint(covariant _ButtonScanlinePainter old) => false;
 }
 
-// ★ 3D D-PAD 버튼
+// 3D D-PAD 버튼
 class DPadButton3D extends StatefulWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -413,7 +413,7 @@ class _DPadButton3DState extends State<DPadButton3D> {
                 ),
               ),
             ),
-            // 표면 (Claude Design: shellHi→btnFace 그라디언트)
+            // 표면 (밝은 면 → 버튼색 그라디언트)
             AnimatedPositioned(
               duration: const Duration(milliseconds: 60),
               left: 0,

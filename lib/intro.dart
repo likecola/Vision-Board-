@@ -10,12 +10,10 @@ import 'countdown.dart';
 import 'fonts.dart';
 import 'web_synth.dart';
 
-// ─────────────────────────────────────────────────────────────
-// 비전보드 인트로 (INTRO_SPEC.md 구현)
+// 부팅 인트로
 //
 // IDLE → CARTRIDGE → POWER ON → BOOT LOG → LOGO DING → HELLO → (진단 시작)
 // HELLO 단계는 "타임라인 종료 AND 앱 로딩 완료"가 둘 다 만족될 때만 진입한다.
-// ─────────────────────────────────────────────────────────────
 
 const _kPageDark = Color(0xFF0B0717);
 const _kPageLight = Color(0xFF24123F);
@@ -371,9 +369,7 @@ class _IntroOverlayState extends State<IntroOverlay>
 
   bool _eyesClosed(double t) => t >= 2.6 && (t % 2.6) < 0.15;
 
-  // ─────────────────────────────────────────────
   // build
-  // ─────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
@@ -1528,9 +1524,7 @@ class _IntroOverlayState extends State<IntroOverlay>
 
 double lerpDouble(double a, double b, double t) => a + (b - a) * t;
 
-// ─────────────────────────────────────────────────────────────
 // 마스코트 "스텔라" — 15×14 픽셀 아트 (CustomPainter)
-// ─────────────────────────────────────────────────────────────
 class Mascot extends StatelessWidget {
   const Mascot({
     super.key,
@@ -1696,9 +1690,7 @@ class MascotPainter extends CustomPainter {
       old.px != px || old.closed != closed || old.costume != costume;
 }
 
-// ─────────────────────────────────────────────────────────────
 // 카트리지 150×124
-// ─────────────────────────────────────────────────────────────
 class _CartClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size s) => Path()
@@ -1872,9 +1864,7 @@ class _Cartridge extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
 // 작은 부품들
-// ─────────────────────────────────────────────────────────────
 class _Scanlines extends StatelessWidget {
   const _Scanlines();
 

@@ -1,7 +1,7 @@
 // 사진 장식(테이프·압정·핀)과 화면 효과 painter
 part of '../main.dart';
 
-// ★ 무드 전환 시 카트리지 교체 느낌 - 암전 + 스캔라인
+// 무드 전환: 암전 + 스캔라인
 // 마스킹테이프: 파스텔 바탕 + 대각선 줄무늬, 양 끝은 살짝 톱니
 class _WashiTapePainter extends CustomPainter {
   _WashiTapePainter(this.color);
@@ -380,7 +380,7 @@ class _MoodPinPainter extends CustomPainter {
       old.mood != mood || old.c1 != c1 || old.c2 != c2 || old.seed != seed;
 }
 
-// ★ 플레이스홀더 타일의 대각선 스트라이프 (HTML repeating-linear-gradient 대응)
+// 빈 사진 칸의 대각선 줄무늬
 class _StripeTilePainter extends CustomPainter {
   final Color color;
   _StripeTilePainter({required this.color});
@@ -454,8 +454,7 @@ class _BloomPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // HTML: radial-gradient 60% 50% at 50% 6%, accent → transparent
-    // mix-blend-mode: screen → 밝은 부분만 더해짐
+    // 위쪽 중앙에서 퍼지는 은은한 빛 (화면 합성이라 밝은 부분만 더해진다)
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     final paint = Paint()
       ..shader = RadialGradient(
