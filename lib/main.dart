@@ -73,11 +73,13 @@ class _IntroGateState extends State<IntroGate> {
       !initialUrlHash.startsWith('#b=') &&
       Uri.base.queryParameters['intro'] != '0';
   bool _returning = false;
+  // The board sits behind the opaque intro. Until the intro is done (or hands over to the quiz),
+  // it is built but neither painted nor animated, which keeps phones smooth.
+  late bool _holdBoard = _showIntro;
 
   @override
   void initState() {
     super.initState();
-    ensureFullJua(); // download early so Korean characters missing from the bundled font don't break in the intro
     SharedPreferences.getInstance().then((p) {
       if (mounted)
         setState(() => _returning = p.getBool('intro_seen') ?? false);
@@ -85,7 +87,6 @@ class _IntroGateState extends State<IntroGate> {
   }
 
   Future<void> _markSeen() async {
-    ensureFullJua();
     final p = await SharedPreferences.getInstance();
     await p.setBool('intro_seen', true);
   }
@@ -95,14 +96,25 @@ class _IntroGateState extends State<IntroGate> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        VisionBoardPage(key: _pageKey),
+        Visibility(
+          visible: !_holdBoard,
+          maintainState: true,
+          maintainAnimation: false,
+          child: VisionBoardPage(key: _pageKey),
+        ),
         if (_showIntro)
           IntroOverlay(
             appReady: appReadyNotifier,
             allowSkip: _returning,
             onStarted: _markSeen,
-            onStartDiagnosis: () => _pageKey.currentState?._startQuiz(),
-            onFinished: () => setState(() => _showIntro = false),
+            onStartDiagnosis: () {
+              setState(() => _holdBoard = false);
+              _pageKey.currentState?._startQuiz();
+            },
+            onFinished: () => setState(() {
+              _showIntro = false;
+              _holdBoard = false;
+            }),
           ),
       ],
     );
@@ -961,7 +973,6 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   bool _quizDone = false;
 
   void _startQuiz() {
-    ensureFullJua();
     _selectCard(null);
     setState(() => _showQuiz = true);
   }
@@ -2743,10 +2754,14 @@ class _VisionBoardPageState extends State<VisionBoardPage>
                           ),
                           // particles
                           Positioned.fill(
-                            child: ParticleOverlay(
-                              mood: _currentMood,
-                              accent: _theme.accent,
-                              accent2: _theme.accent2,
+                            // Particles stand still while the quiz covers the board.
+                            child: TickerMode(
+                              enabled: !_showQuiz,
+                              child: ParticleOverlay(
+                                mood: _currentMood,
+                                accent: _theme.accent,
+                                accent2: _theme.accent2,
+                              ),
                             ),
                           ),
                           // bloom: screen blending adds only the bright parts
@@ -4178,7 +4193,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   }
 
   void _showTextDialog({int? editIndex}) {
-    ensureFullJua(); // make sure the Korean glyphs used by suggestions and input are available
+    ensureFullJua(); // the user may type Korean that is not in the bundled subset
     final isEdit = editIndex != null;
     final card = isEdit ? cards[editIndex] : null;
     final controller = TextEditingController(text: card?.text ?? '');

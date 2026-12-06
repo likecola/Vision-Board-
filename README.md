@@ -80,7 +80,7 @@ tools/build_web.sh          release build
 
 ### Changing copy
 
-The bundled `Jua` font is a subset that contains only some Korean characters. Missing characters are filled in at runtime by downloading the full font. **Text on the PRESS START screen is shown before that download finishes, so it may only use characters that are in the subset**, or it will render broken.
+The bundled `Jua` font is a subset that holds every character used in the app's source code, so nothing has to be downloaded for normal use. **After adding or changing Korean text, rebuild the subset** with `tools/make_jua_subset.py` (the commands are at the top of that file). Korean that a user types and that is not in the subset still works: the full font is downloaded from Google Fonts the first time the text editor opens.
 
 ### Deploying (GitHub Pages)
 

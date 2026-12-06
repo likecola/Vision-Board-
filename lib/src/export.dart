@@ -241,7 +241,9 @@ extension _ExportActions on _VisionBoardPageState {
       final bytes = await _renderBoardPng();
       if (bytes == null) return;
       if (!mounted) return;
-      setState(() => _isExporting = false); // While the preview is showing, hide the "saving" indicator
+      setState(
+        () => _isExporting = false,
+      ); // While the preview is showing, hide the "saving" indicator
       await _showImagePreview(
         bytes: bytes,
         filename: 'vision_board.png',

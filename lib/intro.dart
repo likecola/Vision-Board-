@@ -125,6 +125,8 @@ class _IntroOverlayState extends State<IntroOverlay>
 
   // Clock for always-on, time-based animations (LED, blinking, bounce…)
   late final AnimationController _clock;
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
+  Timer? _tickTimer;
   late final AnimationController _rise; // cartridge rise 1.0s
   late final AnimationController _insert; // slot insert 0.26s
   late final AnimationController _shake; // click shell shake 0.26s
@@ -163,6 +165,13 @@ class _IntroOverlayState extends State<IntroOverlay>
       vsync: this,
       duration: const Duration(hours: 1),
     )..repeat();
+    if (kLite) {
+      // Phones: redraw the always-on animations (LED, blink, bounce) at ~30 fps instead of 60.
+      _tickTimer = Timer.periodic(
+        const Duration(milliseconds: 33),
+        (_) => _tick.value++,
+      );
+    }
     _rise = AnimationController(vsync: this, duration: _ms(1000));
     _insert = AnimationController(vsync: this, duration: _ms(260));
     _shake = AnimationController(vsync: this, duration: _ms(260));
@@ -179,6 +188,8 @@ class _IntroOverlayState extends State<IntroOverlay>
 
   @override
   void dispose() {
+    _tickTimer?.cancel();
+    _tick.dispose();
     widget.appReady.removeListener(_maybeReady);
     _clearAll();
     for (final c in [
@@ -407,7 +418,7 @@ class _IntroOverlayState extends State<IntroOverlay>
                             height: _dh,
                             child: AnimatedBuilder(
                               animation: Listenable.merge([
-                                _clock,
+                                kLite ? _tick : _clock,
                                 _rise,
                                 _insert,
                                 _shake,
@@ -470,7 +481,8 @@ class _IntroOverlayState extends State<IntroOverlay>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (_inserted && cart != null) cart, // after insertion: behind the shell
+        if (_inserted && cart != null)
+          cart, // after insertion: behind the shell
         Positioned(
           top: _kShellTop,
           left: 0,
@@ -480,7 +492,8 @@ class _IntroOverlayState extends State<IntroOverlay>
             child: _buildShell(t),
           ),
         ),
-        if (!_inserted && cart != null) cart, // while rising: in front of the shell
+        if (!_inserted && cart != null)
+          cart, // while rising: in front of the shell
       ],
     );
   }
