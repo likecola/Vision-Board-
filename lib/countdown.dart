@@ -50,7 +50,9 @@ class _NewYearCountdownState extends State<NewYearCountdown> {
     if (left.isNegative) {
       text = tr('🎉 2027 시작!', '🎉 2027 IS HERE');
     } else {
-      final h = left.inHours % 24, m = left.inMinutes % 60, s = left.inSeconds % 60;
+      final h = left.inHours % 24,
+          m = left.inMinutes % 60,
+          s = left.inSeconds % 60;
       text = 'D-${left.inDays}  ${_two(h)}:${_two(m)}:${_two(s)}';
     }
     return Text(

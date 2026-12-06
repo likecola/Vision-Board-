@@ -1018,7 +1018,10 @@ class _IntroOverlayState extends State<IntroOverlay>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('2027년까지', style: _jua(_portrait ? 13 : 15, const Color(0xFF8E78B8))),
+        Text(
+          '2027년까지',
+          style: _jua(_portrait ? 13 : 15, const Color(0xFF8E78B8)),
+        ),
         const SizedBox(height: 4),
         NewYearCountdown(
           color: _kPink,
@@ -1413,7 +1416,10 @@ class _IntroOverlayState extends State<IntroOverlay>
             // D-패드 아래 왼쪽에 둬서 오른쪽 A/B와 겹치지 않게 한다.
             Align(
               alignment: Alignment.centerLeft,
-              child: Padding(padding: const EdgeInsets.only(left: 22), child: pills),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 22),
+                child: pills,
+              ),
             ),
           ],
         ),

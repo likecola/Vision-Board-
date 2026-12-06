@@ -250,7 +250,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     WebSynth.instance.startDiagnosis();
     setState(() {
       _phase = _Phase.round;
-      _say('끌리는 카드를 2장 골라봐! 질문마다 2장씩이야.', 'Pick 2 cards that pull you! Two per question.');
+      _say(
+        '끌리는 카드를 2장 골라봐! 질문마다 2장씩이야.',
+        'Pick 2 cards that pull you! Two per question.',
+      );
     });
   }
 
@@ -553,11 +556,13 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
           if (k == LogicalKeyboardKey.arrowRight) d = DiagKey.right;
           if (k == LogicalKeyboardKey.arrowUp) d = DiagKey.up;
           if (k == LogicalKeyboardKey.arrowDown) d = DiagKey.down;
-          if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space)
+          if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
             d = DiagKey.a;
+          }
           if (k == LogicalKeyboardKey.backspace ||
-              k == LogicalKeyboardKey.escape)
+              k == LogicalKeyboardKey.escape) {
             d = DiagKey.b;
+          }
           if (d == null) return KeyEventResult.ignored;
           _onKey(d);
           return KeyEventResult.handled;
@@ -1027,13 +1032,18 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
                       color: Colors.white.withValues(alpha: .06),
-                      border: Border.all(color: rp.accent.withValues(alpha: .35)),
+                      border: Border.all(
+                        color: rp.accent.withValues(alpha: .35),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tr('내 보드엔 이런 사진을 채워봐요', 'Fill your board with photos like these'),
+                          tr(
+                            '내 보드엔 이런 사진을 채워봐요',
+                            'Fill your board with photos like these',
+                          ),
                           style: _jua(12, rp.accent),
                         ),
                         const SizedBox(height: 4),
@@ -1126,13 +1136,12 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr('✦ 나의 최상의 조합', '✦ MY BEST COMBO'),
-            style: _jua(13, p.accent),
-          ),
+          Text(tr('✦ 나의 최상의 조합', '✦ MY BEST COMBO'), style: _jua(13, p.accent)),
           const SizedBox(height: 6),
-          Text('${a.emoji} ${a.title}  ×  ${b.emoji} ${b.title}',
-              style: _jua(18, p.text)),
+          Text(
+            '${a.emoji} ${a.title}  ×  ${b.emoji} ${b.title}',
+            style: _jua(18, p.text),
+          ),
           const SizedBox(height: 4),
           Text(compatLine(top, bKey), style: _jua(13, p.muted, height: 1.4)),
           const SizedBox(height: 12),
@@ -1179,10 +1188,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                   ],
                 ),
               ),
-              Text(
-                '$pct%',
-                style: _ps(8, top ? rp.accent : rp.muted),
-              ),
+              Text('$pct%', style: _ps(8, top ? rp.accent : rp.muted)),
             ],
           ),
           const SizedBox(height: 5),

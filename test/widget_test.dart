@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:vision_board/main.dart';
+import 'package:vision_board/diagnosis_data.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('every question offers 6 cards covering all 5 moods', () {
+    expect(diagRounds.length, 3);
+    for (final round in diagRounds) {
+      expect(round.cards.length, 6, reason: round.qKo);
+      expect(round.cards.map((c) => c.mood).toSet(), diagMoods.keys.toSet());
+    }
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('every mood has a description and a best partner', () {
+    for (final mood in diagMoods.keys) {
+      expect(diagMoodLong.containsKey(mood), isTrue, reason: mood);
+      expect(
+        diagMoods.containsKey(diagBestPartner[mood]),
+        isTrue,
+        reason: mood,
+      );
+    }
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('every pair of moods has a compatibility line', () {
+    final keys = diagMoods.keys.toList();
+    for (var i = 0; i < keys.length; i++) {
+      for (var j = i + 1; j < keys.length; j++) {
+        final pair = ([keys[i], keys[j]]..sort()).join('+');
+        expect(diagCompat.containsKey(pair), isTrue, reason: pair);
+      }
+    }
   });
 }
