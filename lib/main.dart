@@ -2774,6 +2774,44 @@ class _VisionBoardPageState extends State<VisionBoardPage>
         for (var y = 0.0; y < canvasH; y += 12) {
           canvas.drawLine(Offset(0, y), Offset(w, y), sp);
         }
+        const cyan = Color(0xFF29E3FF), pink = Color(0xFFFF3DA8);
+        // 1) 아래쪽 원근 격자 바닥
+        final horizon = canvasH * 0.80;
+        final floor = Paint()..strokeWidth = 2;
+        floor.shader = ui.Gradient.linear(Offset(0, horizon), Offset(0, canvasH), [cyan.withOpacity(0.0), cyan.withOpacity(0.30)]);
+        for (var i = -9; i <= 9; i++) {
+          canvas.drawLine(Offset(w / 2 + i * 26.0, horizon), Offset(w / 2 + i * 170.0, canvasH), floor);
+        }
+        if (!forVideo) {
+          for (var i = 1; i <= 8; i++) {
+            final gy = horizon + (canvasH - horizon) * pow(i / 8, 2).toDouble();
+            canvas.drawLine(Offset(0, gy), Offset(w, gy), floor);
+          }
+        }
+        // 2) 양옆 회로선과 접점
+        for (var n = 0; n < _cyberTraces.length; n++) {
+          final pts = [for (final o in _cyberTraces[n]) Offset(o.dx, o.dy * canvasH)];
+          final col = n.isEven ? cyan : pink;
+          final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+          for (final o in pts.skip(1)) {
+            path.lineTo(o.dx, o.dy);
+          }
+          canvas.drawPath(path, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = col.withOpacity(0.34));
+          canvas.drawCircle(pts.last, 9, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = col.withOpacity(0.7));
+          canvas.drawCircle(pts.last, 3, Paint()..color = col.withOpacity(0.9));
+        }
+        // 3) 모서리의 작은 시스템 표시
+        TextPainter hud(String s, Color c) => tp(s, st.latin(19, c, null), maxW: 400);
+        hud('SYS.2027', cyan.withOpacity(0.7)).paint(canvas, const Offset(40, 44));
+        final online = hud('ONLINE', pink.withOpacity(0.75));
+        online.paint(canvas, Offset(w - 40 - online.width, 44));
+        canvas.drawRect(Rect.fromLTWH(w - 62 - online.width, 52, 11, 11), Paint()..color = pink.withOpacity(0.85));
       case 4: // 여행 경로
         final route = Path()
           ..moveTo(70, canvasH * .86)
@@ -3107,6 +3145,37 @@ class _VisionBoardPageState extends State<VisionBoardPage>
             final sy = ((t * 0.22) % 1.2 - 0.1) * ch;
             ctx.fillStyle = 'rgba(41,227,255,0.07)';
             ctx.fillRect(0, sy, cw, 3 * s);
+            // 원근 격자의 가로줄이 앞으로 흘러온다
+            final horizon = ch * 0.80;
+            for (var i = 0; i < 8; i++) {
+              final f = ((i / 8) + t * 0.16) % 1.0;
+              ctx.fillStyle = 'rgba(41,227,255,${(0.30 * f).toStringAsFixed(3)})';
+              ctx.fillRect(0, horizon + (ch - horizon) * f * f, cw, 1.6);
+            }
+            // 회로선을 따라 달리는 빛
+            for (var n = 0; n < _cyberTraces.length; n++) {
+              final pts = [for (final o in _cyberTraces[n]) Offset(o.dx * s, o.dy * ch)];
+              var total = 0.0;
+              for (var i = 1; i < pts.length; i++) {
+                total += (pts[i] - pts[i - 1]).distance;
+              }
+              var d = ((t * 0.55 + n * 0.23) % 1.0) * total;
+              var at = pts.last;
+              for (var i = 1; i < pts.length; i++) {
+                final len = (pts[i] - pts[i - 1]).distance;
+                if (d <= len) {
+                  at = Offset.lerp(pts[i - 1], pts[i], d / len)!;
+                  break;
+                }
+                d -= len;
+              }
+              final rgb = n.isEven ? '41,227,255' : '255,61,168';
+              final g = ctx.createRadialGradient(at.dx, at.dy, 0.5, at.dx, at.dy, 14 * s);
+              g.addColorStop(0, 'rgba($rgb,0.95)');
+              g.addColorStop(1, 'rgba($rgb,0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(at.dx - 16 * s, at.dy - 16 * s, 32 * s, 32 * s);
+            }
           case 'wanderlust': // 점선 여행 경로가 흘러가고 작은 점이 따라 날아간다
             final x0 = 70 * s, y0 = 1920 * 0.86 * s;
             final c1x = 1080 * 0.1 * s, c1y = 1920 * 0.55 * s;
@@ -7893,6 +7962,14 @@ class _StickerCurve extends Curve {
       return 0.96 + (t - 0.9) / 0.1 * 0.04;
   }
 }
+
+/// 창작자 배경의 회로선 (x 는 1080 폭 기준, y 는 이미지 높이에 대한 비율)
+const List<List<Offset>> _cyberTraces = [
+  [Offset(0, 0.20), Offset(70, 0.20), Offset(118, 0.228), Offset(118, 0.31)],
+  [Offset(0, 0.56), Offset(52, 0.56), Offset(52, 0.64), Offset(124, 0.682)],
+  [Offset(1080, 0.34), Offset(1008, 0.34), Offset(962, 0.367), Offset(962, 0.45)],
+  [Offset(1080, 0.70), Offset(1030, 0.70), Offset(1030, 0.63), Offset(958, 0.588)],
+];
 
 /// 내보내기 이미지의 무드별 꾸밈 (글꼴 · 배경 · 테두리)
 class _ExportStyle {
