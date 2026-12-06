@@ -143,7 +143,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
 
   // State when opened through an old share link
   bool _isSharedView = false;
-  bool _sharedBannerOpen = true; // starts large, then collapses into a small button after a few seconds
+  bool _sharedBannerOpen =
+      true; // starts large, then collapses into a small button after a few seconds
   String? _sharedResultMood; // quiz result of the person who shared
 
   // Asset paths actually bundled. Missing images are not requested; a tile is drawn straight away (avoids 404s).
@@ -158,9 +159,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   late AnimationController _floatController;
   late AnimationController _neonController;
   late AnimationController _spotlightController; // spotlight animation
-  late AnimationController _selectScaleController; // selected-card enlarge animation
-  late AnimationController _moodTransitionController; // mood-switch transition (cartridge swap feel)
-  late AnimationController _spawnController; // new-card spit-out entrance animation
+  late AnimationController
+  _selectScaleController; // selected-card enlarge animation
+  late AnimationController
+  _moodTransitionController; // mood-switch transition (cartridge swap feel)
+  late AnimationController
+  _spawnController; // new-card spit-out entrance animation
   late AnimationController _savePulseController; // screen pulse effect on save
   final List<double> _floatOffsets = [];
 
@@ -742,6 +746,99 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     _introController.forward();
   }
 
+  // ── Board touch handling (Instagram-story style) ──
+  // One detector for the whole board. A touch grabs only the topmost card under
+  // the finger (rotation-aware), the selected card gets priority, and a
+  // two-finger pinch/twist works on the selected card wherever the fingers are.
+  int? _gTarget;
+  Offset? _dtPos;
+
+  int? _hitCard(Offset p, double sw, double sh, {bool preferSelected = false}) {
+    final unit = _unit(sw, sh);
+    bool inside(int i, double pad) {
+      final c = cards[i];
+      final w = c.width(unit), h = c.height(unit) + 24;
+      final dx = p.dx - (c.x(sw) + w / 2), dy = p.dy - (c.y(sh) + h / 2);
+      final a = -c.rotation;
+      final rx = dx * cos(a) - dy * sin(a), ry = dx * sin(a) + dy * cos(a);
+      return rx.abs() <= w / 2 + pad && ry.abs() <= h / 2 + pad;
+    }
+
+    final sel = selectedIndex;
+    if (preferSelected &&
+        sel != null &&
+        sel < cards.length &&
+        inside(sel, 24)) {
+      return sel;
+    }
+    for (var i = cards.length - 1; i >= 0; i--) {
+      if (inside(i, 6)) return i;
+    }
+    return null;
+  }
+
+  void _boardTap(Offset p, double sw, double sh) {
+    final hit = _hitCard(p, sw, sh);
+    _selectCard(hit == null || hit == selectedIndex ? null : hit);
+  }
+
+  void _boardDoubleTap(double sw, double sh) {
+    final p = _dtPos;
+    if (p == null) return;
+    final hit = _hitCard(p, sw, sh);
+    if (hit != null && cards[hit].text != null) _showTextDialog(editIndex: hit);
+  }
+
+  void _boardScaleStart(ScaleStartDetails d, double sw, double sh) {
+    var t = _gTarget; // kept while fingers are added / lifted in one touch
+    t ??= _hitCard(d.localFocalPoint, sw, sh, preferSelected: true);
+    if (t == null && d.pointerCount >= 2) t = selectedIndex;
+    if (t == null || t >= cards.length) return;
+    _gTarget = t;
+    final unit = _unit(sw, sh);
+    final c = cards[t];
+    _gW0 = c.width(unit);
+    _gH0 = c.height(unit);
+    _gRot0 = c.rotation;
+    _gCx0 = c.x(sw) + _gW0 / 2;
+    _gCy0 = c.y(sh) + (_gH0 + 24) / 2;
+    _gDx = 0;
+    _gDy = 0;
+    setState(() => draggingIndex = t);
+  }
+
+  void _boardScaleUpdate(ScaleUpdateDetails d, double sw, double sh) {
+    final t = _gTarget;
+    if (t == null || t >= cards.length) return;
+    final card = cards[t];
+    final unit = _unit(sw, sh);
+    setState(() {
+      _gDx += d.focalPointDelta.dx;
+      _gDy += d.focalPointDelta.dy;
+      var w = _gW0, h = _gH0;
+      if (d.pointerCount >= 2) {
+        // Two fingers: spread to enlarge, pinch to shrink, twist to rotate
+        final k = d.scale.clamp(.3, 4.0);
+        w = (_gW0 * k).clamp(unit * .06, unit * .9);
+        h = (_gH0 * k).clamp(unit * .03, unit * .9);
+        card.widthRatio = w / unit;
+        card.heightRatio = h / unit;
+        card.rotation = _gRot0 + d.rotation;
+      }
+      card.xRatio = ((_gCx0 + _gDx - w / 2) / sw).clamp(0.0, 1.0);
+      card.yRatio = ((_gCy0 + _gDy - (h + 24) / 2) / sh).clamp(0.0, 1.0);
+    });
+  }
+
+  void _boardScaleEnd(ScaleEndDetails d) {
+    // pointerCount > 0: a finger was added or lifted and the gesture restarts.
+    if (d.pointerCount == 0) {
+      _gTarget = null;
+      setState(() => draggingIndex = null);
+    }
+    _saveBoard();
+  }
+
   void _selectCard(int? index) {
     setState(() => selectedIndex = index);
     if (index != null) {
@@ -1272,7 +1369,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       final photo = c.imageUrl != null || c.imageBase64 != null;
       var w = c.width(u), h = c.height(u) + (photo ? 24 : 0);
       final cs = cos(c.rotation).abs(), sn = sin(c.rotation).abs();
-      var ew = w * cs + h * sn, eh = w * sn + h * cs; // rectangle occupied by a tilted card
+      var ew = w * cs + h * sn,
+          eh = w * sn + h * cs; // rectangle occupied by a tilted card
       final k = min(1.0, min((bw - 8) / ew, (bh - 8) / eh));
       final cx = c.x(bw) + w / 2, cy = c.y(bh) + h / 2;
       if (k < 1) {
@@ -1364,7 +1462,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       } else {
         // Fill most of the cell with a large position jitter, so neighbors overlap slightly.
         final asp = .9 + rng.nextDouble() * .25; // photo height / width
-        final grow = .9 + rng.nextDouble() * .16; // vary the size a little per card
+        final grow =
+            .9 + rng.nextDouble() * .16; // vary the size a little per card
         final wPx = min(cellW * .92, (cellH * .84 - 24) / asp) * grow;
         final hPx = wPx * asp;
         final cx = baseX + jit(cellW * .34), cy = baseY + jit(cellH * .2);
@@ -1419,7 +1518,8 @@ class _VisionBoardPageState extends State<VisionBoardPage>
       final cw = max(1, (w * k).round()), ch = max(1, (h * k).round());
       final canvas = html.CanvasElement(width: cw, height: ch);
       final ctx = canvas.context2D;
-      ctx.fillStyle = '#ffffff'; // transparent PNGs are composited onto a white background
+      ctx.fillStyle =
+          '#ffffff'; // transparent PNGs are composited onto a white background
       ctx.fillRect(0, 0, cw, ch);
       ctx.drawImageScaled(img, 0, 0, cw, ch);
       final dataUrl = canvas.toDataUrl('image/jpeg', 0.86);
@@ -1569,6 +1669,111 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   }
 
   // Card edit handles (shown around a selected card)
+  void _deleteCardAt(int index) {
+    setState(() {
+      cards.removeAt(index);
+      if (index < _floatOffsets.length) _floatOffsets.removeAt(index);
+    });
+    _selectCard(null);
+    _saveBoard();
+  }
+
+  /// Moves a card one step back (-1) or forward (+1) in the stacking order.
+  void _shiftCard(int index, int d) {
+    final to = index + d;
+    if (to < 0 || to >= cards.length) return;
+    setState(() {
+      final c = cards.removeAt(index);
+      cards.insert(to, c);
+      if (index < _floatOffsets.length && to < _floatOffsets.length) {
+        final o = _floatOffsets.removeAt(index);
+        _floatOffsets.insert(to, o);
+      }
+    });
+    _selectCard(to);
+    _saveBoard();
+  }
+
+  /// Phones: one small toolbar floating just above (or below) the selected card,
+  /// so the card itself stays free to drag. Resize / rotate use two fingers.
+  Widget _touchToolbar(
+    BoardCard card,
+    int index,
+    double sw,
+    double sh,
+    bool isPhoto,
+  ) {
+    final u = _unit(sw, sh);
+    final w = card.width(u), h = card.height(u) + 24;
+    final cx = card.x(sw) + w / 2, cy = card.y(sh) + h / 2;
+    final c = cos(card.rotation).abs(), s = sin(card.rotation).abs();
+    final eh = w * s + h * c; // height of the rotated card's bounding box
+    final n = isPhoto ? 5 : 4;
+    final bw = n * 38.0 + (n - 1) * 4.0 + 12.0;
+    const bh = 46.0;
+    final left = (cx - bw / 2).clamp(4.0, max(4.0, sw - bw - 4)).toDouble();
+    var top = cy - eh / 2 - bh - 8;
+    if (top < 4) {
+      top = (cy + eh / 2 + 8).clamp(4.0, max(4.0, sh - bh - 4)).toDouble();
+    }
+    final btns = <Widget>[
+      _handle(
+        icon: isPhoto ? Icons.add_photo_alternate : Icons.edit,
+        bg: _theme.accent,
+        iconColor: _theme.deviceBg2,
+        onTap: () => isPhoto
+            ? _replaceCardImage(index)
+            : _showTextDialog(editIndex: index),
+      ),
+      if (isPhoto)
+        _handle(
+          icon: Icons.filter_frames,
+          bg: _theme.buttonBg,
+          iconColor: _theme.textPrimary,
+          onTap: () => _cycleFrame(index),
+        ),
+      _handle(
+        icon: Icons.arrow_downward,
+        bg: _theme.buttonBg,
+        iconColor: _theme.textPrimary,
+        onTap: () => _shiftCard(index, -1),
+      ),
+      _handle(
+        icon: Icons.arrow_upward,
+        bg: _theme.buttonBg,
+        iconColor: _theme.textPrimary,
+        onTap: () => _shiftCard(index, 1),
+      ),
+      _handle(
+        icon: Icons.close,
+        bg: Colors.red.shade700,
+        iconColor: Colors.white,
+        onTap: () => _deleteCardAt(index),
+      ),
+    ];
+    return Positioned(
+      left: left,
+      top: top,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: _theme.deviceBg2.withOpacity(0.88),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: _theme.accent.withOpacity(0.7)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < btns.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              btns[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _handle({
     required IconData icon,
     required Color bg,
@@ -1616,6 +1821,9 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     final hh = kLite ? 19.0 : 14.0; // handle radius
     final midX = (left + right) / 2;
     final isPhoto = card.imageUrl != null || card.imageBase64 != null;
+    if (kLite) {
+      return [_touchToolbar(card, index, screenW, screenH, isPhoto)];
+    }
     return [
       Positioned(
         left: right - hh,
@@ -1624,14 +1832,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           icon: Icons.close,
           bg: Colors.red.shade700,
           iconColor: Colors.white,
-          onTap: () {
-            setState(() {
-              cards.removeAt(index);
-              if (index < _floatOffsets.length) _floatOffsets.removeAt(index);
-            });
-            _selectCard(null);
-            _saveBoard();
-          },
+          onTap: () => _deleteCardAt(index),
         ),
       ),
       Positioned(
@@ -1641,20 +1842,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           icon: Icons.arrow_downward,
           bg: _theme.buttonBg,
           iconColor: _theme.textPrimary,
-          onTap: () {
-            if (index > 0) {
-              setState(() {
-                final c = cards.removeAt(index);
-                cards.insert(index - 1, c);
-                if (index < _floatOffsets.length) {
-                  final o = _floatOffsets.removeAt(index);
-                  _floatOffsets.insert(index - 1, o);
-                }
-              });
-              _selectCard(index - 1);
-              _saveBoard();
-            }
-          },
+          onTap: () => _shiftCard(index, -1),
         ),
       ),
       Positioned(
@@ -1664,20 +1852,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
           icon: Icons.arrow_upward,
           bg: _theme.buttonBg,
           iconColor: _theme.textPrimary,
-          onTap: () {
-            if (index < cards.length - 1) {
-              setState(() {
-                final c = cards.removeAt(index);
-                cards.insert(index + 1, c);
-                if (index < _floatOffsets.length) {
-                  final o = _floatOffsets.removeAt(index);
-                  _floatOffsets.insert(index + 1, o);
-                }
-              });
-              _selectCard(index + 1);
-              _saveBoard();
-            }
-          },
+          onTap: () => _shiftCard(index, 1),
         ),
       ),
       Positioned(
@@ -2322,352 +2497,318 @@ class _VisionBoardPageState extends State<VisionBoardPage>
               children: [
                 RepaintBoundary(
                   key: _boardKey,
-                  child: SizedBox(
-                    width: screenW,
-                    height: screenH,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: _buildBackground()),
-                        AnimatedBuilder(
-                          animation: Listenable.merge([
-                            _introController,
-                            _floatController,
-                            _neonController,
-                            _spotlightController,
-                            _selectScaleController,
-                            _spawnController,
-                          ]),
-                          builder: (context, _) {
-                            final spotlightVal = _spotlightController.value;
-                            return Stack(
-                              children: List.generate(cards.length, (index) {
-                                final card = cards[index];
-                                final isSelected = selectedIndex == index;
-                                final px = card.x(screenW);
-                                final py = card.y(screenH);
-                                final unit = _unit(screenW, screenH);
-                                final pw = card.width(unit);
-                                final ph = card.height(unit);
-                                final total = cards.length.clamp(1, 9999);
-                                final floatOffset = index < _floatOffsets.length
-                                    ? _floatOffsets[index]
-                                    : 0.0;
-                                final iv = _calcIntroValues(
-                                  index,
-                                  total,
-                                  _introController.value,
-                                  screenW,
-                                  screenH,
-                                  card,
-                                );
-                                final introOpacity = (iv['opacity']!).clamp(
-                                  0.0,
-                                  1.0,
-                                );
-                                final scale = (iv['scale']!).clamp(0.0, 1.5);
-                                final introDx = iv['dx']!;
-                                final introDy = iv['dy']!;
-                                final introRotate = iv['rotate']!;
-                                final floatBlend = introOpacity.clamp(0.0, 1.0);
-                                final floatY = isSelected
-                                    ? 0.0
-                                    : sin(
-                                            _floatController.value * pi +
-                                                floatOffset,
-                                          ) *
-                                          _floatAmplitude *
-                                          floatBlend;
-                                final floatRot = isSelected
-                                    ? 0.0
-                                    : sin(
-                                            _floatController.value * pi +
-                                                floatOffset +
-                                                1.0,
-                                          ) *
-                                          0.008 *
-                                          floatBlend;
-                                final neonFlicker = card.style == CardStyle.neon
-                                    ? _neonIntensityBase +
-                                          sin(
-                                                _neonController.value * pi * 2 +
-                                                    floatOffset,
-                                              ) *
-                                              (1.0 - _neonIntensityBase)
-                                    : 1.0;
-                                final dimOpacity = selectedIndex != null
-                                    ? (isSelected
-                                          ? 1.0
-                                          : (1.0 - spotlightVal * 0.65))
-                                    : 1.0;
-                                final selectCurve = Curves.elasticOut.transform(
-                                  _selectScaleController.value,
-                                );
-                                final selectScale = isSelected
-                                    ? (1.0 + selectCurve * 0.1)
-                                    : 1.0;
-                                final isDragging = draggingIndex == index;
-                                final dragScale = isDragging ? 1.22 : 1.0;
-                                final isSpawning = spawnIndex == index;
-                                final spawnT = Curves.elasticOut.transform(
-                                  _spawnController.value.clamp(0.0, 1.0),
-                                );
-                                final spawnScale = isSpawning
-                                    ? (0.05 + spawnT * 0.95)
-                                    : 1.0;
-                                final spawnOpacity = isSpawning
-                                    ? _spawnController.value.clamp(0.0, 1.0)
-                                    : 1.0;
-                                final spawnRiseY = isSpawning
-                                    ? (1.0 -
-                                              _spawnController.value.clamp(
-                                                0.0,
-                                                1.0,
-                                              )) *
-                                          60.0
-                                    : 0.0;
-                                final dragLift = isDragging ? -10.0 : 0.0;
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTapUp: (d) =>
+                        _boardTap(d.localPosition, screenW, screenH),
+                    onDoubleTapDown: (d) => _dtPos = d.localPosition,
+                    onDoubleTap: () => _boardDoubleTap(screenW, screenH),
+                    onScaleStart: (d) => _boardScaleStart(d, screenW, screenH),
+                    onScaleUpdate: (d) =>
+                        _boardScaleUpdate(d, screenW, screenH),
+                    onScaleEnd: _boardScaleEnd,
+                    child: SizedBox(
+                      width: screenW,
+                      height: screenH,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(child: _buildBackground()),
+                          AnimatedBuilder(
+                            animation: Listenable.merge([
+                              _introController,
+                              _floatController,
+                              _neonController,
+                              _spotlightController,
+                              _selectScaleController,
+                              _spawnController,
+                            ]),
+                            builder: (context, _) {
+                              final spotlightVal = _spotlightController.value;
+                              return Stack(
+                                children: List.generate(cards.length, (index) {
+                                  final card = cards[index];
+                                  final isSelected = selectedIndex == index;
+                                  final px = card.x(screenW);
+                                  final py = card.y(screenH);
+                                  final unit = _unit(screenW, screenH);
+                                  final pw = card.width(unit);
+                                  final ph = card.height(unit);
+                                  final total = cards.length.clamp(1, 9999);
+                                  final floatOffset =
+                                      index < _floatOffsets.length
+                                      ? _floatOffsets[index]
+                                      : 0.0;
+                                  final iv = _calcIntroValues(
+                                    index,
+                                    total,
+                                    _introController.value,
+                                    screenW,
+                                    screenH,
+                                    card,
+                                  );
+                                  final introOpacity = (iv['opacity']!).clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  final scale = (iv['scale']!).clamp(0.0, 1.5);
+                                  final introDx = iv['dx']!;
+                                  final introDy = iv['dy']!;
+                                  final introRotate = iv['rotate']!;
+                                  final floatBlend = introOpacity.clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  final floatY = isSelected
+                                      ? 0.0
+                                      : sin(
+                                              _floatController.value * pi +
+                                                  floatOffset,
+                                            ) *
+                                            _floatAmplitude *
+                                            floatBlend;
+                                  final floatRot = isSelected
+                                      ? 0.0
+                                      : sin(
+                                              _floatController.value * pi +
+                                                  floatOffset +
+                                                  1.0,
+                                            ) *
+                                            0.008 *
+                                            floatBlend;
+                                  final neonFlicker =
+                                      card.style == CardStyle.neon
+                                      ? _neonIntensityBase +
+                                            sin(
+                                                  _neonController.value *
+                                                          pi *
+                                                          2 +
+                                                      floatOffset,
+                                                ) *
+                                                (1.0 - _neonIntensityBase)
+                                      : 1.0;
+                                  final dimOpacity = selectedIndex != null
+                                      ? (isSelected
+                                            ? 1.0
+                                            : (1.0 - spotlightVal * 0.65))
+                                      : 1.0;
+                                  final selectCurve = Curves.elasticOut
+                                      .transform(_selectScaleController.value);
+                                  final selectScale = isSelected
+                                      ? (1.0 + selectCurve * 0.1)
+                                      : 1.0;
+                                  final isDragging = draggingIndex == index;
+                                  final dragScale = isDragging ? 1.22 : 1.0;
+                                  final isSpawning = spawnIndex == index;
+                                  final spawnT = Curves.elasticOut.transform(
+                                    _spawnController.value.clamp(0.0, 1.0),
+                                  );
+                                  final spawnScale = isSpawning
+                                      ? (0.05 + spawnT * 0.95)
+                                      : 1.0;
+                                  final spawnOpacity = isSpawning
+                                      ? _spawnController.value.clamp(0.0, 1.0)
+                                      : 1.0;
+                                  final spawnRiseY = isSpawning
+                                      ? (1.0 -
+                                                _spawnController.value.clamp(
+                                                  0.0,
+                                                  1.0,
+                                                )) *
+                                            60.0
+                                      : 0.0;
+                                  final dragLift = isDragging ? -10.0 : 0.0;
 
-                                return Positioned(
-                                  left: px + introDx,
-                                  top:
-                                      py +
-                                      introDy +
-                                      floatY +
-                                      spawnRiseY +
-                                      dragLift,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => _selectCard(
-                                      selectedIndex == index ? null : index,
-                                    ),
-                                    onDoubleTap: () {
-                                      if (card.text != null) {
-                                        _showTextDialog(editIndex: index);
-                                      }
-                                    },
-                                    onScaleStart: (d) {
-                                      _gW0 = card.width(unit);
-                                      _gH0 = card.height(unit);
-                                      _gRot0 = card.rotation;
-                                      _gCx0 = card.x(screenW) + _gW0 / 2;
-                                      _gCy0 = card.y(screenH) + (_gH0 + 24) / 2;
-                                      _gDx = 0;
-                                      _gDy = 0;
-                                      setState(() => draggingIndex = index);
-                                    },
-                                    onScaleUpdate: (d) {
-                                      setState(() {
-                                        _gDx += d.focalPointDelta.dx;
-                                        _gDy += d.focalPointDelta.dy;
-                                        var w = _gW0, h = _gH0;
-                                        if (d.pointerCount >= 2) {
-                                          // Two fingers: spread to enlarge, pinch to shrink, twist to rotate
-                                          final k = d.scale.clamp(.3, 4.0);
-                                          w = (_gW0 * k).clamp(
-                                            unit * .06,
-                                            unit * .9,
-                                          );
-                                          h = (_gH0 * k).clamp(
-                                            unit * .03,
-                                            unit * .9,
-                                          );
-                                          card.widthRatio = w / unit;
-                                          card.heightRatio = h / unit;
-                                          card.rotation = _gRot0 + d.rotation;
-                                        }
-                                        final cx = _gCx0 + _gDx;
-                                        final cy = _gCy0 + _gDy;
-                                        card.xRatio = ((cx - w / 2) / screenW)
-                                            .clamp(0.0, 1.0);
-                                        card.yRatio =
-                                            ((cy - (h + 24) / 2) / screenH)
-                                                .clamp(0.0, 1.0);
-                                      });
-                                    },
-                                    onScaleEnd: (_) {
-                                      setState(() => draggingIndex = null);
-                                      _saveBoard();
-                                    },
-                                    child: Opacity(
-                                      opacity:
-                                          (introOpacity *
-                                                  dimOpacity *
-                                                  spawnOpacity)
-                                              .clamp(0.0, 1.0),
-                                      child: AnimatedScale(
-                                        scale:
-                                            scale *
-                                            selectScale *
-                                            dragScale *
-                                            spawnScale,
-                                        duration: const Duration(
-                                          milliseconds: 90,
-                                        ),
-                                        curve: Curves.easeOut,
-                                        child: AnimatedContainer(
+                                  return Positioned(
+                                    left: px + introDx,
+                                    top:
+                                        py +
+                                        introDy +
+                                        floatY +
+                                        spawnRiseY +
+                                        dragLift,
+                                    child: IgnorePointer(
+                                      child: Opacity(
+                                        opacity:
+                                            (introOpacity *
+                                                    dimOpacity *
+                                                    spawnOpacity)
+                                                .clamp(0.0, 1.0),
+                                        child: AnimatedScale(
+                                          scale:
+                                              scale *
+                                              selectScale *
+                                              dragScale *
+                                              spawnScale,
                                           duration: const Duration(
                                             milliseconds: 90,
                                           ),
-                                          decoration: BoxDecoration(
-                                            boxShadow: isDragging
-                                                ? [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withOpacity(0.65),
-                                                      blurRadius: 30,
-                                                      offset: const Offset(
-                                                        0,
-                                                        18,
+                                          curve: Curves.easeOut,
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 90,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              boxShadow: isDragging
+                                                  ? [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withOpacity(0.65),
+                                                        blurRadius: 30,
+                                                        offset: const Offset(
+                                                          0,
+                                                          18,
+                                                        ),
+                                                        spreadRadius: 2,
                                                       ),
-                                                      spreadRadius: 2,
-                                                    ),
-                                                  ]
-                                                : [],
-                                          ),
-                                          child: Transform.rotate(
-                                            angle: introRotate + floatRot,
-                                            child: Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                if (isSelected)
-                                                  Positioned(
-                                                    left: -3,
-                                                    top: -3,
-                                                    right: -3,
-                                                    bottom: -3,
-                                                    child: Container(
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              4,
+                                                    ]
+                                                  : [],
+                                            ),
+                                            child: Transform.rotate(
+                                              angle: introRotate + floatRot,
+                                              child: Stack(
+                                                clipBehavior: Clip.none,
+                                                children: [
+                                                  if (isSelected)
+                                                    Positioned(
+                                                      left: -3,
+                                                      top: -3,
+                                                      right: -3,
+                                                      bottom: -3,
+                                                      child: Container(
+                                                        decoration: BoxDecoration(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                4,
+                                                              ),
+                                                          boxShadow: [
+                                                            BoxShadow(
+                                                              color: _theme
+                                                                  .glowColor
+                                                                  .withOpacity(
+                                                                    0.7 *
+                                                                        spotlightVal,
+                                                                  ),
+                                                              blurRadius: 16,
+                                                              spreadRadius: 2,
                                                             ),
-                                                        boxShadow: [
-                                                          BoxShadow(
-                                                            color: _theme
-                                                                .glowColor
+                                                          ],
+                                                          border: Border.all(
+                                                            color: _theme.accent
                                                                 .withOpacity(
-                                                                  0.7 *
+                                                                  0.8 *
                                                                       spotlightVal,
                                                                 ),
-                                                            blurRadius: 16,
-                                                            spreadRadius: 2,
+                                                            width: 2,
                                                           ),
-                                                        ],
-                                                        border: Border.all(
-                                                          color: _theme.accent
-                                                              .withOpacity(
-                                                                0.8 *
-                                                                    spotlightVal,
-                                                              ),
-                                                          width: 2,
                                                         ),
                                                       ),
                                                     ),
-                                                  ),
-                                                card.imageUrl != null ||
-                                                        card.imageBase64 != null
-                                                    ? _buildPhotoCard(
-                                                        card,
-                                                        pw,
-                                                        ph,
-                                                        onFill: () =>
-                                                            _replaceCardImage(
-                                                              index,
-                                                            ),
-                                                      )
-                                                    : _buildSpecialTextCard(
-                                                        text: card.text!,
-                                                        style: card.style,
-                                                        textColor: Color(
-                                                          card.textColor,
+                                                  card.imageUrl != null ||
+                                                          card.imageBase64 !=
+                                                              null
+                                                      ? _buildPhotoCard(
+                                                          card,
+                                                          pw,
+                                                          ph,
+                                                          onFill: () =>
+                                                              _replaceCardImage(
+                                                                index,
+                                                              ),
+                                                        )
+                                                      : _buildSpecialTextCard(
+                                                          text: card.text!,
+                                                          style: card.style,
+                                                          textColor: Color(
+                                                            card.textColor,
+                                                          ),
+                                                          paperColor: Color(
+                                                            card.paperColor,
+                                                          ),
+                                                          w: pw,
+                                                          h: ph,
+                                                          neonFlicker:
+                                                              neonFlicker,
                                                         ),
-                                                        paperColor: Color(
-                                                          card.paperColor,
-                                                        ),
-                                                        w: pw,
-                                                        h: ph,
-                                                        neonFlicker:
-                                                            neonFlicker,
-                                                      ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              }),
-                            );
-                          },
-                        ),
-                        // particles
-                        Positioned.fill(
-                          child: ParticleOverlay(
-                            mood: _currentMood,
-                            accent: _theme.accent,
-                            accent2: _theme.accent2,
+                                  );
+                                }),
+                              );
+                            },
                           ),
-                        ),
-                        // bloom: screen blending adds only the bright parts
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _moodTransitionController,
-                              builder: (_, _) => ColorFiltered(
-                                colorFilter: ColorFilter.mode(
-                                  Colors.transparent,
-                                  BlendMode.screen,
-                                ),
-                                child: CustomPaint(
-                                  painter: _BloomPainter(
-                                    color: _theme.accent,
-                                    opacity: 0.55,
-                                  ),
-                                  size: Size.infinite,
-                                ),
-                              ),
+                          // particles
+                          Positioned.fill(
+                            child: ParticleOverlay(
+                              mood: _currentMood,
+                              accent: _theme.accent,
+                              accent2: _theme.accent2,
                             ),
                           ),
-                        ),
-                        // vignette (inset style — darkens only the edges)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  radius: 1.1,
-                                  colors: [
+                          // bloom: screen blending adds only the bright parts
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: _moodTransitionController,
+                                builder: (_, _) => ColorFiltered(
+                                  colorFilter: ColorFilter.mode(
                                     Colors.transparent,
-                                    _theme.vigColor.withOpacity(0.55),
-                                  ],
+                                    BlendMode.screen,
+                                  ),
+                                  child: CustomPaint(
+                                    painter: _BloomPainter(
+                                      color: _theme.accent,
+                                      opacity: 0.55,
+                                    ),
+                                    size: Size.infinite,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        // glass reflection at the top
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 80,
-                          child: IgnorePointer(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.white.withOpacity(0.09),
-                                    Colors.transparent,
-                                  ],
+                          // vignette (inset style — darkens only the edges)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: RadialGradient(
+                                    radius: 1.1,
+                                    colors: [
+                                      Colors.transparent,
+                                      _theme.vigColor.withOpacity(0.55),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                          // glass reflection at the top
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: 80,
+                            child: IgnorePointer(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.white.withOpacity(0.09),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -3725,7 +3866,10 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   /// Its size scales with the card width, so it doesn't look oversized on small cards (phones).
   List<Widget> _photoDeco(int kind, double w, int seed) {
     final k = (w / 150).clamp(.7, 1.15); // tape types
-    final kp = (w / 150).clamp(1.0, 1.2); // pins and thumbtacks are not shrunk on small cards (phones)
+    final kp = (w / 150).clamp(
+      1.0,
+      1.2,
+    ); // pins and thumbtacks are not shrunk on small cards (phones)
     // Thumbtack color to suit the mood: accent / secondary / pearl / gold
     final tacks = [
       _theme.accent,
