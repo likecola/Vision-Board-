@@ -5,7 +5,7 @@ import 'dart:html' as html;
 
 /// App version and build number. Shown small on screen so you can tell which version a phone is running.
 /// The build number is passed in by `tools/build_web.sh` via `--dart-define=BUILD_ID=...`.
-const kAppVersion = '1.24.1';
+const kAppVersion = '1.24.2';
 const kBuildId = String.fromEnvironment('BUILD_ID', defaultValue: 'dev');
 String get kVersionLabel => 'v$kAppVersion · $kBuildId';
 
