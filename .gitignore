@@ -21,3 +21,7 @@ background/
 
 # Logs
 *.log
+# 출처가 불분명한 참고/백업 이미지는 올리지 않는다
+reffer/
+imgs_backup/
+background_backup/
