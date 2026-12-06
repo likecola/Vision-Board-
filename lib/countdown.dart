@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'diagnosis_data.dart' show tr;
 
-/// 2027년 1월 1일 0시(기기 현지 시간)까지 D-day + 시:분:초 카운트다운.
+/// Countdown (D-day + h:m:s) to 00:00 on 1 January 2027, in the device's local time.
 class NewYearCountdown extends StatefulWidget {
   const NewYearCountdown({
     super.key,

@@ -10,10 +10,10 @@ import 'countdown.dart';
 import 'fonts.dart';
 import 'web_synth.dart';
 
-// 부팅 인트로
+// Boot intro
 //
-// IDLE → CARTRIDGE → POWER ON → BOOT LOG → LOGO DING → HELLO → (진단 시작)
-// HELLO 단계는 "타임라인 종료 AND 앱 로딩 완료"가 둘 다 만족될 때만 진입한다.
+// IDLE → CARTRIDGE → POWER ON → BOOT LOG → LOGO DING → HELLO → (start quiz)
+// HELLO is entered only when both "timeline finished" AND "app loaded" are true.
 
 const _kPageDark = Color(0xFF0B0717);
 const _kPageLight = Color(0xFF24123F);
@@ -28,7 +28,7 @@ const _kText = Color(0xFFE9D8FF);
 const _kGreen = Color(0xFF7DFFB0);
 const _kBubbleBg = Color(0xFFFFF6E0);
 
-// 디자인 기준 크기 (뷰포트가 작으면 FittedBox가 비율 유지로 축소)
+// Design reference size (FittedBox scales it down, keeping the ratio, in a small viewport)
 const double _kShellTop = 150;
 
 TextStyle _ps(
@@ -87,22 +87,22 @@ class IntroOverlay extends StatefulWidget {
     this.onStarted,
   });
 
-  /// 앱(보드) 로딩이 끝나면 true. HELLO 단계 진입 조건.
+  /// True once the app (board) has finished loading. Condition for entering HELLO.
   final ValueListenable<bool> appReady;
 
-  /// A 버튼(진단 시작) — 진단 화면을 앱 쪽에서 열어달라는 신호.
+  /// A button (start quiz) — a signal asking the app to open the quiz screen.
   final VoidCallback onStartDiagnosis;
 
-  /// 페이드아웃까지 끝나 오버레이를 제거해도 될 때.
+  /// When the fade-out is done and the overlay can be removed.
   final VoidCallback onFinished;
 
-  /// 재방문자에게만 SKIP(▸▸) 버튼과 S 키를 허용한다.
+  /// Only returning visitors get the SKIP (▸▸) button and the S key.
   final bool allowSkip;
 
-  /// 모든 타이밍 배율 (0.5~2).
+  /// Multiplier for all timings (0.5–2).
   final double speed;
 
-  /// 첫 클릭(PRESS START) 시점 — 재방문 판정 저장용.
+  /// Moment of the first click (PRESS START) — used to remember a returning visit.
   final VoidCallback? onStarted;
 
   @override
@@ -123,18 +123,18 @@ class _IntroOverlayState extends State<IntroOverlay>
   final _synth = WebSynth.instance;
   final _focus = FocusNode(debugLabel: 'intro');
 
-  // 시간 기반 상시 애니메이션(LED, 깜빡임, 바운스…)용 시계
+  // Clock for always-on, time-based animations (LED, blinking, bounce…)
   late final AnimationController _clock;
-  late final AnimationController _rise; // 카트리지 상승 1.0s
-  late final AnimationController _insert; // 슬롯 삽입 0.26s
-  late final AnimationController _shake; // 딸깍 셸 흔들림 0.26s
-  late final AnimationController _crt; // CRT 켜짐 0.56s
-  late final AnimationController _logoDrop; // 로고 낙하 1.6s linear
-  late final AnimationController _logoTop; // 로고 상단 이동 0.6s
-  late final AnimationController _flash; // 로고 밝기 플래시 0.52s
-  late final AnimationController _fadeOut; // 인트로 종료 페이드
+  late final AnimationController _rise; // cartridge rise 1.0s
+  late final AnimationController _insert; // slot insert 0.26s
+  late final AnimationController _shake; // click shell shake 0.26s
+  late final AnimationController _crt; // CRT turn-on 0.56s
+  late final AnimationController _logoDrop; // logo drop 1.6s linear
+  late final AnimationController _logoTop; // logo move to top 0.6s
+  late final AnimationController _flash; // logo brightness flash 0.52s
+  late final AnimationController _fadeOut; // intro end fade
 
-  // 휴대폰 세로면 세로형 콘솔(좁고 길게), 아니면 가로형 콘솔로 그린다.
+  // On a portrait phone draw a tall, narrow console; otherwise a wide one.
   bool _portrait = false;
   double get _dw => _portrait ? 400 : 960;
   double get _dh => _portrait ? 880 : 800;
@@ -198,7 +198,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     super.dispose();
   }
 
-  // ── 타이머 ──
+  // ── Timers ──
   void _after(num ms, VoidCallback fn) {
     _timers.add(
       Timer(_ms(ms), () {
@@ -218,7 +218,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     _intervals.clear();
   }
 
-  // ── 시퀀스 ──
+  // ── Sequence ──
   void _press() {
     if (_phase != IntroPhase.idle) return;
     widget.onStarted?.call();
@@ -297,7 +297,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     });
   }
 
-  /// HELLO 진입 게이트: 타임라인 종료 AND 앱 로딩 완료.
+  /// HELLO gate: timeline finished AND app loaded.
   void _maybeReady() {
     if (!mounted) return;
     if (_phase != IntroPhase.logo) return;
@@ -360,7 +360,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     return KeyEventResult.ignored;
   }
 
-  // ── 상시 애니메이션 헬퍼 (t = 경과 초) ──
+  // ── Always-on animation helpers (t = elapsed seconds) ──
   double _wave(double t, double period, {double delay = 0}) {
     if (t < delay) return 0;
     final p = ((t - delay) % period) / period;
@@ -470,7 +470,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (_inserted && cart != null) cart, // 삽입 후: 셸 뒤
+        if (_inserted && cart != null) cart, // after insertion: behind the shell
         Positioned(
           top: _kShellTop,
           left: 0,
@@ -480,7 +480,7 @@ class _IntroOverlayState extends State<IntroOverlay>
             child: _buildShell(t),
           ),
         ),
-        if (!_inserted && cart != null) cart, // 상승 중: 셸 앞
+        if (!_inserted && cart != null) cart, // while rising: in front of the shell
       ],
     );
   }
@@ -494,7 +494,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     return -2 + 2 * Curves.easeOut.transform((v - 2 / 3) * 3);
   }
 
-  // ── 카트리지 ──
+  // ── Cartridge ──
   Widget? _buildCartridge() {
     if (_phase == IntroPhase.idle) return null;
     double topRel, rot, scale, opacity = 1, glow;
@@ -533,7 +533,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     );
   }
 
-  // ── 셸 ──
+  // ── Shell ──
   Widget _buildShell(double t) {
     return Container(
       decoration: BoxDecoration(
@@ -798,7 +798,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     );
   }
 
-  // ── 화면 ──
+  // ── Screen ──
   Widget _buildScreen(double t) {
     return Semantics(
       button: _phase == IntroPhase.idle,
@@ -995,7 +995,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     );
   }
 
-  /// "2027년까지 D-34 01:41:33" — 인트로 공용 카운트다운.
+  /// "D-34 01:41:33 until 2027" — shared intro countdown.
   Widget _countdownBadge({bool inline = false}) {
     if (inline) {
       return Row(
@@ -1338,7 +1338,7 @@ class _IntroOverlayState extends State<IntroOverlay>
     );
   }
 
-  // ── 컨트롤 ──
+  // ── Controls ──
   Widget _buildControls(double t) {
     final idle = _phase == IntroPhase.idle;
     final ready = _phase == IntroPhase.ready;
@@ -1409,7 +1409,7 @@ class _IntroOverlayState extends State<IntroOverlay>
               children: [const _DPad(), ab],
             ),
             const SizedBox(height: 18),
-            // D-패드 아래 왼쪽에 둬서 오른쪽 A/B와 겹치지 않게 한다.
+            // Placed at the lower left of the D-pad so it doesn't overlap the A/B buttons on the right.
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -1524,7 +1524,7 @@ class _IntroOverlayState extends State<IntroOverlay>
 
 double lerpDouble(double a, double b, double t) => a + (b - a) * t;
 
-// 마스코트 "스텔라" — 15×14 픽셀 아트 (CustomPainter)
+// Mascot "Stella" — 15×14 pixel art (CustomPainter)
 class Mascot extends StatelessWidget {
   const Mascot({
     super.key,
@@ -1536,7 +1536,7 @@ class Mascot extends StatelessWidget {
   final double px;
   final bool closed;
 
-  /// 무드별 의상 키 (manifestation / soft_life / that_girl / cyber_dream / wanderlust)
+  /// Costume key per mood (manifestation / soft_life / that_girl / cyber_dream / wanderlust)
   final String? costume;
 
   @override
@@ -1556,9 +1556,9 @@ class MascotPainter extends CustomPainter {
   final bool closed;
   final String? costume;
 
-  /// 의상: (행, 열) → 팔레트 문자. 몸 밖(음수/범위 밖)에도 그릴 수 있다.
+  /// Costume: (row, col) → palette letter. Can also be drawn outside the body (negative / out-of-range).
   static const costumes = <String, Map<(int, int), String>>{
-    // 왕관 + 보석
+    // crown + gem
     'manifestation': {
       (0, 7): 'C',
       (1, 7): 'C',
@@ -1569,7 +1569,7 @@ class MascotPainter extends CustomPainter {
       (1, 5): 'W',
       (1, 9): 'W',
     },
-    // 새싹 + 잎
+    // sprout + leaves
     'soft_life': {
       (0, 7): 'G',
       (1, 7): 'G',
@@ -1582,7 +1582,7 @@ class MascotPainter extends CustomPainter {
       (0, 6): 'R',
       (0, 8): 'R',
     },
-    // 선글라스
+    // sunglasses
     'that_girl': {
       (6, 3): 'B',
       (6, 4): 'B',
@@ -1596,7 +1596,7 @@ class MascotPainter extends CustomPainter {
       (7, 4): 'B',
       (7, 10): 'B',
     },
-    // 바이저
+    // visor
     'cyber_dream': {
       (6, 3): 'V',
       (6, 4): 'V',
@@ -1615,7 +1615,7 @@ class MascotPainter extends CustomPainter {
       (7, 9): 'V',
       (7, 10): 'V',
     },
-    // 목도리
+    // scarf
     'wanderlust': {
       (9, 4): 'T',
       (9, 5): 'T',
@@ -1647,18 +1647,18 @@ class MascotPainter extends CustomPainter {
   ];
 
   static const _palette = {
-    'K': Color(0xFF2A1450), // 외곽선
-    'Y': Color(0xFFFFD84D), // 몸통
-    'W': Color(0xFFFFF8D6), // 하이라이트
-    'E': Color(0xFF2A1450), // 눈
-    'P': Color(0xFFFF8FC8), // 볼터치
-    'M': Color(0xFF2A1450), // 입
-    'C': Color(0xFFFFB800), // 왕관
-    'G': Color(0xFF5BD16F), // 잎
-    'R': Color(0xFFFF79C6), // 꽃
-    'B': Color(0xFF14101C), // 선글라스
-    'V': Color(0xFF2FE6FF), // 바이저
-    'T': Color(0xFF52D6C8), // 목도리
+    'K': Color(0xFF2A1450), // outline
+    'Y': Color(0xFFFFD84D), // body
+    'W': Color(0xFFFFF8D6), // highlight
+    'E': Color(0xFF2A1450), // eyes
+    'P': Color(0xFFFF8FC8), // cheeks
+    'M': Color(0xFF2A1450), // mouth
+    'C': Color(0xFFFFB800), // crown
+    'G': Color(0xFF5BD16F), // leaf
+    'R': Color(0xFFFF79C6), // flower
+    'B': Color(0xFF14101C), // sunglasses
+    'V': Color(0xFF2FE6FF), // visor
+    'T': Color(0xFF52D6C8), // scarf
   };
 
   @override
@@ -1672,11 +1672,11 @@ class MascotPainter extends CustomPainter {
       for (var x = 0; x < row.length; x++) {
         var ch = row[x];
         if (ch == '.' && !over.containsKey((y, x))) continue;
-        // 감은 눈: 6행 E→Y, 7행 E→K
+        // closed eyes: row 6 E→Y, row 7 E→K
         if (closed && ch == 'E') ch = y == 6 ? 'Y' : 'K';
         ch = over[(y, x)] ?? ch;
         paint.color = _palette[ch]!;
-        // 배율 축소 시 셀 사이 틈이 생기지 않도록 아주 조금 겹쳐 그린다.
+        // Draw cells overlapping very slightly so no gaps appear between them when scaled down.
         canvas.drawRect(
           Rect.fromLTWH(x * px, y * px, px, px).inflate(.3),
           paint,
@@ -1690,7 +1690,7 @@ class MascotPainter extends CustomPainter {
       old.px != px || old.closed != closed || old.costume != costume;
 }
 
-// 카트리지 150×124
+// Cartridge 150×124
 class _CartClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size s) => Path()
@@ -1713,7 +1713,7 @@ class _CartGlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = _CartClipper().getClip(size);
-    // 떠 있을 때(glow=1)는 크고 부드러운 그림자 + 노란 글로우, 삽입되면 작은 그림자.
+    // When floating (glow=1): a large soft shadow + yellow glow; once inserted: a small shadow.
     final shadowDy = lerpDouble(6, 14, glow);
     final shadowBlur = lerpDouble(8, 20, glow);
     final shadowAlpha = lerpDouble(.4, .5, glow);
@@ -1741,7 +1741,7 @@ class _Cartridge extends StatelessWidget {
   const _Cartridge({required this.glow, required this.sweep});
 
   final double glow;
-  final double sweep; // 0..1 (하이라이트 쓸고 지나가기)
+  final double sweep; // 0..1 (highlight sweeping across)
 
   @override
   Widget build(BuildContext context) {
@@ -1864,7 +1864,7 @@ class _Cartridge extends StatelessWidget {
   }
 }
 
-// 작은 부품들
+// Small pieces
 class _Scanlines extends StatelessWidget {
   const _Scanlines();
 
@@ -1982,7 +1982,7 @@ class _DPad extends StatelessWidget {
   }
 }
 
-/// 눌리면 builder에 pressed=true가 전달되는 버튼 래퍼.
+/// Button wrapper that passes pressed=true to the builder while pressed.
 class _Pressable extends StatefulWidget {
   const _Pressable({
     required this.builder,
@@ -2069,7 +2069,7 @@ class _SkipButtonState extends State<_SkipButton> {
   }
 }
 
-/// 말풍선/버튼 등장용 팝 (0.6배 → 1.06배 → 1배).
+/// Pop-in for speech bubbles / buttons (0.6× → 1.06× → 1×).
 class _Pop extends StatefulWidget {
   const _Pop({
     super.key,

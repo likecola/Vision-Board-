@@ -3,8 +3,8 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 
-// WebAudio 바인딩 (dart:js_interop)
-// Dart 3.11에서는 dart:web_audio / dart:js_util 이 제거되어 직접 선언한다.
+// WebAudio bindings (dart:js_interop)
+// Dart 3.11 removed dart:web_audio / dart:js_util, so they are declared by hand.
 @JS('AudioContext')
 extension type WebAudioContext._(JSObject _) implements JSObject {
   external factory WebAudioContext();
@@ -57,8 +57,8 @@ extension type WebAudioParam._(JSObject _) implements JSObject {
   external void exponentialRampToValueAtTime(num value, num time);
 }
 
-/// 앱 전체가 공유하는 레트로 신스.
-/// 브라우저 autoplay 정책 때문에 첫 사용자 입력 이후에만 컨텍스트를 만든다.
+/// The retro synth shared by the whole app.
+/// Because of browser autoplay policy, the context is only created after the first user input.
 class WebSynth {
   WebSynth._();
   static final WebSynth instance = WebSynth._();
@@ -78,7 +78,7 @@ class WebSynth {
     }
   }
 
-  /// 단일 톤. [f2]가 있으면 [freq]에서 [f2]로 지수 스윕한다.
+  /// A single tone. If [f2] is given, sweeps exponentially from [freq] to [f2].
   void tone(
     double freq,
     double dur,
@@ -106,7 +106,7 @@ class WebSynth {
     } catch (_) {}
   }
 
-  /// 카트리지 "딸깍": 60ms 노이즈 버스트(감쇠 ^4) + 140Hz 사각파 70ms.
+  /// Cartridge "click": 60 ms noise burst (decay ^4) + 70 ms 140 Hz square wave.
   void clack() {
     final ctx = _audio;
     if (ctx == null) return;
@@ -130,7 +130,7 @@ class WebSynth {
     tone(140, .07, 'square', .12);
   }
 
-  // ── 인트로 효과음 ──
+  // ── Intro sound effects ──
   void boot() {
     tone(523, .09, 'square', .1);
     tone(784, .14, 'square', .1, delay: .08);
@@ -151,12 +151,12 @@ class WebSynth {
 
   void blip() => tone(880, .06, 'square', .08);
 
-  // ── 본편 앱 효과음 ──
+  // ── Main app sound effects ──
   void buttonBlip() => tone(880, .08, 'square', .10);
   void dpadBlip() => tone(660, .05, 'square', .07);
   void pickBlip(bool on) => tone(on ? 1180 : 740, .05, 'sine', .06);
 
-  /// 무드 전환 차임 — 무드별 시퀀스/파형.
+  /// Mood-switch chime — a different sequence/waveform per mood.
   void moodChime(String key) {
     const seqs = {
       'manifestation': [523.0, 659.0, 784.0, 988.0],

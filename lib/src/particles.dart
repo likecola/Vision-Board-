@@ -1,10 +1,10 @@
-// 무드별 파티클 효과
+// Per-mood particle effects
 part of '../main.dart';
 
-// 파티클 종류
+// Particle types
 enum PType { star, dust, gold, glitch, bubble }
 
-// 무드별 파티클 설정
+// Per-mood particle settings
 class MoodParticleConfig {
   final PType ptype;
   final Color accent;
@@ -24,7 +24,7 @@ const moodPTypes = {
   'wanderlust': PType.bubble,
 };
 
-// 파티클 하나의 상태 (픽셀 단위)
+// State of one particle (in pixels)
 class HParticle {
   double x, y;
   double s; // star/gold: size, dust/bubble: radius
@@ -53,7 +53,7 @@ class HParticle {
   });
 }
 
-// 화면 전체에 떠다니는 파티클 레이어
+// Layer of particles drifting across the whole screen
 class ParticleOverlay extends StatefulWidget {
   final String mood;
   final Color accent;
@@ -79,7 +79,7 @@ class _ParticleOverlayState extends State<ParticleOverlay>
   @override
   void initState() {
     super.initState();
-    // 60fps 기준으로 움직임을 맞춘다
+    // Tune the motion for 60 fps
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 60),
@@ -222,7 +222,7 @@ class _ParticleOverlayState extends State<ParticleOverlay>
   }
 }
 
-// 파티클 그리기
+// Drawing the particles
 class HParticlePainter extends CustomPainter {
   final List<HParticle> particles;
   final PType ptype;
@@ -241,7 +241,7 @@ class HParticlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final time = DateTime.now().millisecondsSinceEpoch / 1000.0;
-    final dt = 1.0; // 프레임당 이동 픽셀량 (60fps 기준)
+    final dt = 1.0; // pixels moved per frame (at 60 fps)
 
     for (int i = 0; i < particles.length; i++) {
       final p = particles[i];
@@ -268,7 +268,7 @@ class HParticlePainter extends CustomPainter {
         final r = p.s;
         final x = p.x;
         final y = p.y;
-        // 글로우
+        // glow
         canvas.drawCircle(
           Offset(x, y),
           r * 2,
@@ -276,7 +276,7 @@ class HParticlePainter extends CustomPainter {
             ..color = fillColor.withOpacity(al * 0.3)
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 1.5),
         );
-        // 8각별
+        // 8-point star
         final path = Path();
         path.moveTo(x, y - r);
         path.lineTo(x + r * .26, y - r * .26);
@@ -335,7 +335,7 @@ class HParticlePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.0,
         );
-        // 하이라이트 점 (보조색)
+        // highlight dot (secondary color)
         canvas.drawCircle(
           Offset(p.x - p.s * .3, p.y - p.s * .3),
           p.s * .18,
@@ -350,7 +350,7 @@ class HParticlePainter extends CustomPainter {
   bool shouldRepaint(covariant HParticlePainter old) => true;
 }
 
-// particleConfigs는 LED 색상용으로만 유지
+// particleConfigs is kept only for LED colors
 const particleConfigs = {
   'manifestation': _PInfo(color: Color(0xFFcf8bff)),
   'soft_life': _PInfo(color: Color(0xFFb06a44)),

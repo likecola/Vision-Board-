@@ -1,7 +1,7 @@
-// 게임기 모양 버튼(둥근 A/B, 알약 버튼, D-pad)
+// Game-console style buttons (round A/B, pill buttons, D-pad)
 part of '../main.dart';
 
-// 3D 버튼
+// 3D button
 class GameButton3D extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
@@ -45,7 +45,7 @@ class _GameButton3DState extends State<GameButton3D> {
 
     Widget content;
     if (widget.isVertical && widget.icon != null) {
-      // 아이콘 위 + 라벨 아래의 세로 버튼 — 면의 정중앙에 배치
+      // Vertical button with the icon on top and the label below — centered on the face
       final fg = widget.isActive
           ? widget.theme.deviceBg
           : widget.theme.textPrimary;
@@ -59,7 +59,7 @@ class _GameButton3DState extends State<GameButton3D> {
           children: [
             Icon(widget.icon, size: 19, color: fg),
             const SizedBox(height: 3),
-            // letterSpacing은 글자 뒤에 붙으므로, 같은 만큼 앞을 띄워 시각적 중앙을 맞춘다.
+            // letterSpacing is added after each letter, so add the same amount in front to keep it visually centered.
             Padding(
               padding: const EdgeInsets.only(left: 0.8),
               child: Text(
@@ -163,7 +163,7 @@ class _GameButton3DState extends State<GameButton3D> {
   }
 }
 
-// 둥근 A / B 버튼 (퀴즈에서는 선택·취소, 보드에서는 카드 이동·해제)
+// Round A / B buttons (select / cancel in the quiz, move / release cards on the board)
 class RoundPadButton extends StatefulWidget {
   const RoundPadButton({
     super.key,
@@ -242,7 +242,7 @@ class _RoundPadButtonState extends State<RoundPadButton> {
   }
 }
 
-// 작은 알약 버튼 (SELECT/START 느낌) — 콘솔 메뉴 버튼
+// Small pill button (SELECT/START style) — the console menu button
 class PadPillButton extends StatefulWidget {
   const PadPillButton({
     super.key,
@@ -313,7 +313,7 @@ class _PadPillButtonState extends State<PadPillButton> {
   }
 }
 
-// 버튼 표면의 미세한 스캔라인 질감
+// Fine scanline texture on the button surface
 class _ButtonScanlinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -321,7 +321,7 @@ class _ButtonScanlinePainter extends CustomPainter {
     for (double y = 1; y < size.height; y += 2.5) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
-    // 상단에 살짝 밝은 하이라이트 줄 (광택 느낌)
+    // slightly brighter highlight line at the top (glossy look)
     final highlight = Paint()..color = Colors.white.withOpacity(0.10);
     canvas.drawLine(Offset(0, 1), Offset(size.width, 1), highlight);
   }
@@ -330,7 +330,7 @@ class _ButtonScanlinePainter extends CustomPainter {
   bool shouldRepaint(covariant _ButtonScanlinePainter old) => false;
 }
 
-// 3D D-PAD 버튼
+// 3D D-PAD button
 class DPadButton3D extends StatefulWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -397,7 +397,7 @@ class _DPadButton3DState extends State<DPadButton3D> {
         height: s + _depth,
         child: Stack(
           children: [
-            // 측면
+            // side
             Positioned(
               left: 0,
               right: 0,
@@ -413,7 +413,7 @@ class _DPadButton3DState extends State<DPadButton3D> {
                 ),
               ),
             ),
-            // 표면 (밝은 면 → 버튼색 그라디언트)
+            // surface (light face → button-color gradient)
             AnimatedPositioned(
               duration: const Duration(milliseconds: 60),
               left: 0,

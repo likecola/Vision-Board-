@@ -1,8 +1,8 @@
-// 내보내기: 스토리 이미지·영상·보드 PNG
+// Export: story image, video and board PNG
 // ignore_for_file: invalid_use_of_protected_member
 part of '../main.dart';
 
-/// 저장·공유 이미지와 영상 만들기 (보드 화면 State 의 확장)
+/// Making images and videos for saving / sharing (an extension of the board screen's State)
 extension _ExportActions on _VisionBoardPageState {
   void _notify(String msg, {bool error = false, int seconds = 3}) {
     if (!mounted) return;
@@ -23,14 +23,14 @@ extension _ExportActions on _VisionBoardPageState {
     );
   }
 
-  /// PNG 바이트에서 가로×세로를 읽는다.
+  /// Reads width × height from PNG bytes.
   String _pngSize(Uint8List b) {
     if (b.length < 24) return '';
     final bd = ByteData.sublistView(b);
     return '${bd.getUint32(16)}×${bd.getUint32(20)}';
   }
 
-  /// 저장 전에 실제 이미지를 보여 주는 미리보기. 저장하기 / 공유하기를 여기서 고른다.
+  /// Preview that shows the real image before saving. Choose Save / Share here.
   Future<void> _showImagePreview({
     required Uint8List bytes,
     required String filename,
@@ -148,7 +148,7 @@ extension _ExportActions on _VisionBoardPageState {
     );
   }
 
-  /// 움직이는 스토리 미리보기 — 화면 위에 영상 플레이어 + 버튼을 띄운다.
+  /// Animated story preview — puts a video player + buttons over the screen.
   void _showVideoPreview(Uint8List bytes, String type, String ext) {
     final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], type));
     final accent = _cssHex(_theme.accent);
@@ -219,10 +219,10 @@ extension _ExportActions on _VisionBoardPageState {
     html.document.body!.append(overlay);
   }
 
-  /// 보드를 선명하게 캡처한다. 폰처럼 작은 화면에서도 가로 [targetW]px 이상이 되도록 배율을 올린다.
+  /// Captures the board sharply. Raises the pixel ratio so the width is at least [targetW] px even on small screens like phones.
   Future<ui.Image?> _captureBoard(double targetW) async {
     _selectCard(null);
-    // 저장 이미지에서 사진이 잘리지 않도록, 보드 밖으로 삐져나간 카드를 먼저 안쪽으로 맞춘다.
+    // So photos are not cut off in the saved image, first pull cards that stick out of the board back inside.
     if (_fitCardsInside()) _saveBoard();
     await Future.delayed(const Duration(milliseconds: 200));
     final boundary =
@@ -235,12 +235,13 @@ extension _ExportActions on _VisionBoardPageState {
   Future<Uint8List?> _renderBoardPng() => _composeShareImage(story: false);
 
   Future<void> _exportAsPng() async {
+    track('export/png');
     setState(() => _isExporting = true);
     try {
       final bytes = await _renderBoardPng();
       if (bytes == null) return;
       if (!mounted) return;
-      setState(() => _isExporting = false); // 미리보기가 떠 있는 동안은 저장 중 표시를 끈다
+      setState(() => _isExporting = false); // While the preview is showing, hide the "saving" indicator
       await _showImagePreview(
         bytes: bytes,
         filename: 'vision_board.png',
@@ -257,8 +258,8 @@ extension _ExportActions on _VisionBoardPageState {
     }
   }
 
-  /// 기기의 공유 시트(인스타 스토리·카톡 등)로 파일을 보낸다.
-  /// 지원하지 않거나 실패하면 파일로 저장한다. 사용자가 공유를 취소하면 아무것도 하지 않는다.
+  /// Sends the file to the device share sheet (Instagram story, KakaoTalk, etc.).
+  /// If unsupported or it fails, saves it as a file. If the user cancels the share, does nothing.
   Future<void> _deliverFile(
     Uint8List bytes,
     String filename,
@@ -270,10 +271,12 @@ extension _ExportActions on _VisionBoardPageState {
         'files': [file],
         'title': tr('나의 2027 비전보드', 'My 2027 vision board'),
       });
+      track('share/opened');
       return;
     } catch (e) {
-      if (e.toString().contains('AbortError')) return; // 사용자가 취소
+      if (e.toString().contains('AbortError')) return; // user cancelled
     }
+    track('share/saved-file');
     _downloadBytes(bytes, filename);
     _notify(
       tr(
@@ -293,23 +296,23 @@ extension _ExportActions on _VisionBoardPageState {
     html.Url.revokeObjectUrl(url);
   }
 
-  // 사운드 — 공용 WebSynth로 위임 (브라우저 autoplay 정책상 첫 클릭 후부터 소리남)
+  // Sound — delegated to the shared WebSynth (plays only after the first click because of browser autoplay policy)
   void _buttonBlip() => WebSynth.instance.buttonBlip();
   void _dpadBlip() => WebSynth.instance.dpadBlip();
   void _pickBlip(bool on) => WebSynth.instance.pickBlip(on);
   void _moodChime(String key) => WebSynth.instance.moodChime(key);
 
-  // 스토리 export — 보드 캡처를 1080×1920 세로 프레임에 합성
-  // 인스타 스토리 공유용
+  // Story export — composes the board capture into a 1080×1920 vertical frame
+  // for sharing to Instagram stories
   Future<Uint8List?> _renderStoryPng() => _composeShareImage(story: true);
 
-  // 내보내기 이미지 — 무드마다 다른 글꼴·배경·테두리
-  // 구성: 머리말(2027 · VISION BOARD · D-day) → 큰 보드 → 무드 설명(이름·유형·설명·해시태그)
+  // Export image — a different font, background and border for each mood
+  // Layout: header (2027 · VISION BOARD · D-day) → large board → mood description (name · type · text · hashtags)
   _ExportStyle _exportStyleFor(String mood) {
     TextStyle fb(TextStyle s) =>
         s.copyWith(fontFamilyFallback: const [kFullJuaFamily]);
     switch (mood) {
-      case 'manifestation': // 개척자 — 굵은 세리프 + 금빛 이중 테두리
+      case 'manifestation': // Pioneer — bold serif + double gold border
         return _ExportStyle(
           latin: (s, c, sh) => fb(
             GoogleFonts.playfairDisplay(
@@ -324,7 +327,7 @@ extension _ExportActions on _VisionBoardPageState {
           frame: 0,
           bg: 0,
         );
-      case 'soft_life': // 관찰자 — 가는 이탤릭 세리프 + 은은한 보케
+      case 'soft_life': // Observer — thin italic serif + soft bokeh
         return _ExportStyle(
           latin: (s, c, sh) => fb(
             GoogleFonts.cormorantGaramond(
@@ -348,7 +351,7 @@ extension _ExportActions on _VisionBoardPageState {
           frame: 1,
           bg: 1,
         );
-      case 'that_girl': // 실천가 — 좁고 굵은 산세리프 + 격자·각진 테두리
+      case 'that_girl': // Doer — narrow bold sans-serif + grid and angular border
         return _ExportStyle(
           latin: (s, c, sh) => fb(
             GoogleFonts.bebasNeue(fontSize: s * 1.15, color: c, shadows: sh),
@@ -358,7 +361,7 @@ extension _ExportActions on _VisionBoardPageState {
           frame: 2,
           bg: 2,
         );
-      case 'wanderlust': // 탐험가 — 타자기체 + 손글씨 + 여행 경로·점선 테두리
+      case 'wanderlust': // Explorer — typewriter + handwriting + travel route and dashed border
         return _ExportStyle(
           latin: (s, c, sh) => fb(
             GoogleFonts.specialElite(fontSize: s * 0.95, color: c, shadows: sh),
@@ -373,7 +376,7 @@ extension _ExportActions on _VisionBoardPageState {
           frame: 4,
           bg: 4,
         );
-      default: // 창작자(cyber_dream) — 픽셀 글꼴 + 네온
+      default: // Maker (cyber_dream) — pixel font + neon
         return _ExportStyle(
           latin: (s, c, sh) => fb(
             TextStyle(
@@ -415,13 +418,13 @@ extension _ExportActions on _VisionBoardPageState {
     }
   }
 
-  /// [forVideo] 가 true 면 보드 그림 없이 "틀"만 그린다 (보드와 움직이는 효과는 영상에서 프레임마다 얹는다).
+  /// When [forVideo] is true, draws only the "frame" without the board (the board and moving effects are layered on per frame in the video).
   Future<Uint8List?> _composeShareImage({
     required bool story,
     bool forVideo = false,
   }) async {
     final st = _exportStyleFor(_currentMood);
-    // 처음 쓰는 글꼴은 내려받아야 하므로 미리 요청하고 기다린다 (실패하면 기본 글꼴로 그린다)
+    // Fonts used for the first time must be downloaded, so request them up front and wait (falls back to the default font on failure)
     st.latin(10, Colors.white, null);
     st.ko(10, Colors.white, null);
     await ensureFullJuaLoaded();
@@ -429,7 +432,7 @@ extension _ExportActions on _VisionBoardPageState {
       await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 12));
     } catch (_) {}
 
-    final sc = story ? 1.0 : 1.5; // 보드 이미지는 1.5배 고해상도
+    final sc = story ? 1.0 : 1.5; // the board image is 1.5× for high resolution
     final ui.Image? board = forVideo
         ? null
         : await _captureBoard(story ? 1400 : 1020 * sc);
@@ -466,7 +469,7 @@ extension _ExportActions on _VisionBoardPageState {
         ? tr('2027년까지  D-$days', '2027 in  D-$days')
         : tr('2027, 시작!', '2027 is here');
 
-    // 글자 크기 배율 k 로 머리말·설명 문구를 다시 만들 수 있게 한다.
+    // Lets the header and description text be rebuilt with a text scale factor k.
     late TextPainter p2027, pVB, pDay;
     TextPainter? pLabel, pTitle, pTag, pDesc, pTags;
     var headH = 0.0, blockH = 0.0;
@@ -550,7 +553,7 @@ extension _ExportActions on _VisionBoardPageState {
       canvasH = 1920;
       final avail = canvasH - margin * 2;
       if (imgH + fixedAt() > avail) {
-        // 세로로 긴 보드: 글자를 조금 줄여서 보드를 최대한 크게
+        // Tall board: shrink the text a little so the board can be as large as possible
         k = 0.9;
         build(k);
         final maxImgH = avail - fixedAt();
@@ -559,7 +562,7 @@ extension _ExportActions on _VisionBoardPageState {
           imgW = imgH * aspect;
         }
       } else {
-        // 가로로 넓은 보드(컴퓨터): 글자를 키워서 위아래 빈 곳을 채운다
+        // Wide board (computer): enlarge the text to fill the empty space above and below
         k = ((avail - imgH) / fixedAt()).clamp(1.0, 1.5);
         build(k);
         while (k > 1.0 && imgH + fixedAt() > avail) {
@@ -589,10 +592,10 @@ extension _ExportActions on _VisionBoardPageState {
         ),
     );
 
-    // 배경 장식
+    // Background decoration
     final rng = Random(7);
     switch (st.bg) {
-      case 0: // 개척자 — 은은한 위쪽 조명 + 먼 산봉우리와 깃발 + 금빛 반짝이
+      case 0: // Pioneer — soft light from above + distant peaks with a flag + golden sparkles
         final top = Offset(w / 2, -30);
         canvas.drawRect(
           Rect.fromLTWH(0, 0, w, canvasH),
@@ -608,7 +611,7 @@ extension _ExportActions on _VisionBoardPageState {
               [0.0, 0.45, 1.0],
             ),
         );
-        // 무대 조명: 위가 좁고 아래로 넓어지는 하나의 부드러운 원뿔 + 바닥에 번진 빛
+        // Stage light: one soft cone, narrow at the top and widening downward, plus light spilling onto the floor
         final coneBottom = canvasH * 0.64;
         canvas.drawPath(
           Path()
@@ -685,7 +688,7 @@ extension _ExportActions on _VisionBoardPageState {
             Paint()..color = t.accent.withOpacity(0.2 + rng.nextDouble() * 0.3),
           );
         }
-      case 1: // 관찰자 — 고요한 숲: 햇살, 안개, 겹겹이 선 나무, 떠다니는 잎과 반딧불
+      case 1: // Observer — a quiet forest: sunlight, mist, layered trees, drifting leaves and fireflies
         const sage = Color(0xFF86A98A), deep = Color(0xFF557F63);
         final sun = Offset(w * 0.84, canvasH * 0.1);
         canvas.drawCircle(
@@ -697,7 +700,7 @@ extension _ExportActions on _VisionBoardPageState {
               const Color(0xFFFFE7A8).withOpacity(0.0),
             ]),
         );
-        // 나무 사이로 스며드는 빛
+        // Light seeping between the trees
         for (final off in [0.55, 0.78, 1.0]) {
           final a0 = pi / 2 + off;
           canvas.drawPath(
@@ -791,7 +794,7 @@ extension _ExportActions on _VisionBoardPageState {
           }
         }
         forest(0.20, sage, 420, 600, 120, 0);
-        // 숲 사이 안개
+        // Mist between the trees
         for (final fy in [0.62, 0.74, 0.86]) {
           canvas.drawOval(
             Rect.fromCenter(
@@ -806,7 +809,7 @@ extension _ExportActions on _VisionBoardPageState {
         }
         forest(0.30, deep, 300, 460, 100, 1);
         forest(0.38, deep, 170, 270, 80, 2);
-        // 설명 글자 주변은 숲이 트이도록 흐리게 (글자가 읽히게)
+        // Blur the area around the description text so the forest opens up (keeps the text readable)
         final bcy = top + headH + gapAx + imgH + gapBx + blockH / 2;
         canvas.drawRect(
           Rect.fromLTWH(0, max(0.0, bcy - 650), w, 1300),
@@ -822,7 +825,7 @@ extension _ExportActions on _VisionBoardPageState {
               [0.0, 0.55, 1.0],
             ),
         );
-        // 떠다니는 잎
+        // Drifting leaves
         for (var i = 0; i < 14; i++) {
           final lx = rng.nextDouble() * w,
               ly = rng.nextDouble() * canvasH * 0.75;
@@ -839,7 +842,7 @@ extension _ExportActions on _VisionBoardPageState {
           );
           canvas.restore();
         }
-        // 반딧불
+        // Fireflies
         for (var i = 0; i < 12; i++) {
           final o = Offset(
             rng.nextDouble() * w,
@@ -858,7 +861,7 @@ extension _ExportActions on _VisionBoardPageState {
             Paint()..color = const Color(0xFFFFF4C2).withOpacity(0.9),
           );
         }
-        // 반짝이는 동그라미(보케) — 숲 위에 은은하게
+        // Sparkling circles (bokeh) — subtle over the forest
         for (var i = 0; i < 12; i++) {
           canvas.drawCircle(
             Offset(rng.nextDouble() * w, rng.nextDouble() * canvasH * 0.85),
@@ -881,7 +884,7 @@ extension _ExportActions on _VisionBoardPageState {
               ),
           );
         }
-      case 2: // 실천가 — 모던·미니멀: 옅은 격자 + 활동 링 3겹 + 양옆 눈금자
+      case 2: // Doer — modern minimal: faint grid + 3 activity rings + rulers on both sides
         final gp = Paint()
           ..color = t.accent.withOpacity(0.05)
           ..strokeWidth = 1.5;
@@ -921,7 +924,7 @@ extension _ExportActions on _VisionBoardPageState {
           canvas.drawLine(Offset(0, yy), Offset(len, yy), tick);
           canvas.drawLine(Offset(w, yy), Offset(w - len, yy), tick);
         }
-      case 3: // 창작자 — 절제한 네온: 양쪽 모서리의 은은한 빛 번짐 + 작은 점 + 옅은 스캔라인
+      case 3: // Maker — restrained neon: soft glows in the corners + small dots + faint scanlines
         final cy1 = Offset(0, canvasH * 0.18), mg1 = Offset(w, canvasH * 0.82);
         canvas.drawCircle(
           cy1,
@@ -958,7 +961,7 @@ extension _ExportActions on _VisionBoardPageState {
           canvas.drawLine(Offset(0, y), Offset(w, y), sp);
         }
         const cyan = Color(0xFF29E3FF), pink = Color(0xFFFF3DA8);
-        // 1) 아래쪽 원근 격자 바닥
+        // 1) perspective grid floor at the bottom
         final horizon = canvasH * 0.80;
         final floor = Paint()..strokeWidth = 2;
         floor.shader = ui.Gradient.linear(
@@ -979,7 +982,7 @@ extension _ExportActions on _VisionBoardPageState {
             canvas.drawLine(Offset(0, gy), Offset(w, gy), floor);
           }
         }
-        // 2) 양옆 회로선과 접점
+        // 2) circuit lines and contact points on both sides
         for (var n = 0; n < _cyberTraces.length; n++) {
           final pts = [
             for (final o in _cyberTraces[n]) Offset(o.dx, o.dy * canvasH),
@@ -1006,7 +1009,7 @@ extension _ExportActions on _VisionBoardPageState {
           );
           canvas.drawCircle(pts.last, 3, Paint()..color = col.withOpacity(0.9));
         }
-        // 3) 모서리의 작은 시스템 표시
+        // 3) small system labels in the corners
         TextPainter hud(String s, Color c) =>
             tp(s, st.latin(19, c, null), maxW: 400);
         hud(
@@ -1019,7 +1022,7 @@ extension _ExportActions on _VisionBoardPageState {
           Rect.fromLTWH(w - 62 - online.width, 52, 11, 11),
           Paint()..color = pink.withOpacity(0.85),
         );
-      case 4: // 여행 경로
+      case 4: // Travel route
         final route = Path()
           ..moveTo(70, canvasH * .86)
           ..cubicTo(
@@ -1042,7 +1045,7 @@ extension _ExportActions on _VisionBoardPageState {
             14,
           );
         }
-        // 나침반 (왼쪽 위 모서리)
+        // Compass (top-left corner)
         final cmp = Offset(150, 190);
         canvas.drawCircle(
           cmp,
@@ -1082,7 +1085,7 @@ extension _ExportActions on _VisionBoardPageState {
             ..close(),
           Paint()..color = t.accent.withOpacity(0.3),
         );
-        // 지도 위의 작은 x 표시 세 개
+        // Three small x marks on the map
         for (final xo in [
           Offset(w * 0.1, canvasH * 0.42),
           Offset(w * 0.91, canvasH * 0.6),
@@ -1129,9 +1132,9 @@ extension _ExportActions on _VisionBoardPageState {
         }
     }
 
-    // 아주 큰 연한 "2027" 워터마크 — 보드 뒤 빈 곳을 은은하게 채운다
+    // A very large, pale "2027" watermark — gently fills the empty space behind the board
     if (st.frame != 3) {
-      // (창작자는 픽셀 글꼴이라 워터마크가 노이즈처럼 보여서 뺀다)
+      // (Left out for the Maker: with its pixel font the watermark looks like noise)
       final wm = tp(
         '2027',
         st
@@ -1145,7 +1148,7 @@ extension _ExportActions on _VisionBoardPageState {
       );
     }
 
-    // 머리말
+    // Header
     var y = top;
     p2027.paint(canvas, Offset((w - p2027.width) / 2, y));
     y += p2027.height + 2 * k;
@@ -1154,7 +1157,7 @@ extension _ExportActions on _VisionBoardPageState {
     pDay.paint(canvas, Offset((w - pDay.width) / 2, y));
     y += pDay.height + gapAx;
 
-    // 보드 + 무드별 테두리
+    // Board + a border per mood
     final dst = Rect.fromLTWH((w - imgW) / 2, y, imgW, imgH);
     final radius = switch (st.frame) {
       2 => 8.0,
@@ -1201,7 +1204,7 @@ extension _ExportActions on _VisionBoardPageState {
       ..style = PaintingStyle.stroke
       ..color = t.accent;
     switch (st.frame) {
-      case 0: // 이중 금테
+      case 0: // double gold border
         canvas.drawRRect(rr, stroke..strokeWidth = 4);
         canvas.drawRRect(
           rr.deflate(12),
@@ -1209,14 +1212,14 @@ extension _ExportActions on _VisionBoardPageState {
             ..strokeWidth = 1.6
             ..color = t.accent.withOpacity(0.65),
         );
-      case 1: // 얇은 테
+      case 1: // thin border
         canvas.drawRRect(
           rr,
           stroke
             ..strokeWidth = 2.5
             ..color = t.accent.withOpacity(0.75),
         );
-      case 2: // 각진 테 + 모서리 표시
+      case 2: // angular border + corner marks
         canvas.drawRRect(rr, stroke..strokeWidth = 5);
         final tick = Paint()
           ..style = PaintingStyle.stroke
@@ -1232,7 +1235,7 @@ extension _ExportActions on _VisionBoardPageState {
             canvas.drawLine(Offset(cx, cy), Offset(cx, cy - sy * l), tick);
           }
         }
-      case 4: // 점선
+      case 4: // dashed line
         _dashPath(
           canvas,
           Path()..addRRect(rr),
@@ -1240,12 +1243,12 @@ extension _ExportActions on _VisionBoardPageState {
           22,
           12,
         );
-      default: // 네온
+      default: // neon
         canvas.drawRRect(rr, stroke..strokeWidth = 3.5);
     }
     y += imgH + gapBx;
 
-    // 무드 설명 (이름 · 유형 · 설명 · 해시태그)
+    // Mood description (name · type · text · hashtags)
     if (dm != null) {
       for (final p in [pLabel!, pTitle!, pTag!, pDesc!, pTags!]) {
         p.paint(canvas, Offset((w - p.width) / 2, y));
@@ -1271,8 +1274,9 @@ extension _ExportActions on _VisionBoardPageState {
     return bd?.buffer.asUint8List();
   }
 
-  /// 스토리 이미지(9:16) — 공유 시트로 바로 보내거나, 안 되면 저장
+  /// Story image (9:16) — sent straight to the share sheet, or saved if that isn't possible
   Future<void> _exportStory() async {
+    track('export/story-image');
     setState(() => _isExporting = true);
     try {
       final bytes = await _renderStoryPng();
@@ -1298,9 +1302,10 @@ extension _ExportActions on _VisionBoardPageState {
   String _cssHex(Color c) =>
       '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
-  /// 움직이는 스토리 — 스토리 이미지에 반짝임과 천천히 다가오는 줌을 넣은 5초 영상.
-  /// (인스타 스토리는 GIF 파일을 움직이는 그림으로 올릴 수 없어서 영상으로 만든다)
+  /// Animated story — a 5-second video of the story image with sparkles and a slow zoom-in.
+  /// (Instagram stories can't take a GIF file as a moving picture, so it is made as a video.)
   Future<void> _exportStoryVideo() async {
+    track('export/story-video');
     setState(() => _isExporting = true);
     try {
       String? mime;
@@ -1331,7 +1336,7 @@ extension _ExportActions on _VisionBoardPageState {
       final boundary =
           _boardKey.currentContext?.findRenderObject()
               as RenderRepaintBoundary?;
-      // 보드 없이 "틀"(배경·머리말·무드 설명)만 그린 이미지 — 보드는 프레임마다 실제 화면을 찍어 얹는다.
+      // An image with only the "frame" (background · header · mood description) and no board — the real screen is captured every frame and laid on top.
       final tpl = await _composeShareImage(story: true, forVideo: true);
       if (tpl == null || boundary == null) {
         _notify(
@@ -1363,7 +1368,7 @@ extension _ExportActions on _VisionBoardPageState {
       final canvas = html.CanvasElement(width: cw, height: ch);
       final ctx = canvas.context2D;
 
-      // ── 보드 화면을 계속 찍어 두는 루프 (보드의 실제 효과가 그대로 영상에 담긴다) ──
+      // ── Loop that keeps capturing the board (the board's real effects end up in the video as they are) ──
       html.CanvasElement? boardCv;
       var haveBoard = false, capturing = true;
       final ratio = (rect.width * s / boundary.size.width)
@@ -1478,10 +1483,10 @@ extension _ExportActions on _VisionBoardPageState {
         ctx.fillRect(x - r * 0.18, y - r, r * 0.36, r * 2);
       }
 
-      // 보드 뒤쪽에 깔리는 배경 효과
+      // Background effects behind the board
       void overlayBack(double t) {
         switch (mood) {
-          case 'manifestation': // 무대 조명이 은은하게 숨 쉰다
+          case 'manifestation': // stage light breathes softly
             final p = 0.5 + 0.5 * sin(t * 1.5);
             final g = ctx.createRadialGradient(
               cw / 2,
@@ -1495,7 +1500,7 @@ extension _ExportActions on _VisionBoardPageState {
             g.addColorStop(1, rgba(acc, 0));
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, cw, 1100 * s);
-          case 'soft_life': // 동그라미 보케가 천천히 맥동
+          case 'soft_life': // bokeh circles pulse slowly
             for (final b in bokeh) {
               final g = ctx.createRadialGradient(
                 b.x,
@@ -1516,7 +1521,7 @@ extension _ExportActions on _VisionBoardPageState {
                 b.r * 4 * s,
               );
             }
-          case 'that_girl': // 활동 링이 차례로 차오른다
+          case 'that_girl': // activity rings fill up one after another
             const rr = [96.0, 72.0, 48.0];
             const ff = [0.75, 0.55, 0.9];
             for (var i = 0; i < 3; i++) {
@@ -1536,7 +1541,7 @@ extension _ExportActions on _VisionBoardPageState {
               );
               ctx.stroke();
             }
-          case 'cyber_dream': // 네온 빛이 천천히 숨 쉬고, 얇은 스캔 빛이 한 번씩 내려간다
+          case 'cyber_dream': // neon glow breathes slowly, and a thin scan light sweeps down now and then
             final pa = 0.5 + 0.5 * sin(t * 1.3);
             final g1 = ctx.createRadialGradient(
               0,
@@ -1571,7 +1576,7 @@ extension _ExportActions on _VisionBoardPageState {
             final sy = ((t * 0.22) % 1.2 - 0.1) * ch;
             ctx.fillStyle = 'rgba(41,227,255,0.07)';
             ctx.fillRect(0, sy, cw, 3 * s);
-            // 원근 격자의 가로줄이 앞으로 흘러온다
+            // horizontal lines of the perspective grid flow toward you
             final horizon = ch * 0.80;
             for (var i = 0; i < 8; i++) {
               final f = ((i / 8) + t * 0.16) % 1.0;
@@ -1579,7 +1584,7 @@ extension _ExportActions on _VisionBoardPageState {
                   'rgba(41,227,255,${(0.30 * f).toStringAsFixed(3)})';
               ctx.fillRect(0, horizon + (ch - horizon) * f * f, cw, 1.6);
             }
-            // 회로선을 따라 달리는 빛
+            // light running along the circuit lines
             for (var n = 0; n < _cyberTraces.length; n++) {
               final pts = [
                 for (final o in _cyberTraces[n]) Offset(o.dx * s, o.dy * ch),
@@ -1612,7 +1617,7 @@ extension _ExportActions on _VisionBoardPageState {
               ctx.fillStyle = g;
               ctx.fillRect(at.dx - 16 * s, at.dy - 16 * s, 32 * s, 32 * s);
             }
-          case 'wanderlust': // 점선 여행 경로가 흘러가고 작은 점이 따라 날아간다
+          case 'wanderlust': // the dotted travel route flows and a small dot flies along it
             final x0 = 70 * s, y0 = 1920 * 0.86 * s;
             final c1x = 1080 * 0.1 * s, c1y = 1920 * 0.55 * s;
             final c2x = 1080 * 0.9 * s, c2y = 1920 * 0.6 * s;
@@ -1646,17 +1651,17 @@ extension _ExportActions on _VisionBoardPageState {
         }
       }
 
-      // 보드 앞으로 떠다니는 효과
+      // Effects floating in front of the board
       void overlayFront(double t) {
         switch (mood) {
-          case 'manifestation': // 금빛 반짝임이 제자리에서 깜빡
+          case 'manifestation': // golden sparkles flicker in place
             for (final sp in spark) {
               final a = max(0.0, sin(t * sp.sp + sp.ph));
               if (a < 0.05) continue;
               ctx.fillStyle = rgba(acc, a * 0.8);
               plus(sp.x, sp.y, sp.r * s * 1.4);
             }
-          case 'soft_life': // 반딧불 + 떨어지는 잎
+          case 'soft_life': // fireflies + falling leaves
             for (final f in flies) {
               final fx = f.x + sin(t * 0.5 * f.sp + f.ph) * 34 * s,
                   fy = f.y + cos(t * 0.4 * f.sp + f.ph) * 26 * s;
@@ -1753,7 +1758,7 @@ extension _ExportActions on _VisionBoardPageState {
   }
 }
 
-/// 창작자 배경의 회로선 (x 는 1080 폭 기준, y 는 이미지 높이에 대한 비율)
+/// Circuit lines of the Maker background (x is based on a 1080 width, y is a ratio of the image height)
 const List<List<Offset>> _cyberTraces = [
   [Offset(0, 0.20), Offset(70, 0.20), Offset(118, 0.228), Offset(118, 0.31)],
   [Offset(0, 0.56), Offset(52, 0.56), Offset(52, 0.64), Offset(124, 0.682)],
@@ -1771,7 +1776,7 @@ const List<List<Offset>> _cyberTraces = [
   ],
 ];
 
-/// 내보내기 이미지의 무드별 꾸밈 (글꼴 · 배경 · 테두리)
+/// Per-mood styling of the export image (font · background · border)
 class _ExportStyle {
   const _ExportStyle({
     required this.latin,
@@ -1781,17 +1786,17 @@ class _ExportStyle {
     required this.bg,
   });
 
-  /// "2027", "VISION BOARD" 같은 영문 제목 글꼴
+  /// Font for the English titles such as "2027" and "VISION BOARD"
   final TextStyle Function(double size, Color color, List<Shadow>? shadows)
   latin;
 
-  /// 한글 글꼴 (무드 이름·설명)
+  /// Korean font (mood name · description)
   final TextStyle Function(double size, Color color, FontWeight? weight) ko;
   final double latinSpacing;
 
-  /// 테두리: 0 이중 금테, 1 얇은 테, 2 각진 테, 3 네온, 4 점선
+  /// Border: 0 double gold, 1 thin, 2 angular, 3 neon, 4 dashed
   final int frame;
 
-  /// 배경: 0 반짝이, 1 보케, 2 격자, 3 네온 점, 4 여행 경로
+  /// Background: 0 sparkles, 1 bokeh, 2 grid, 3 neon dots, 4 travel route
   final int bg;
 }

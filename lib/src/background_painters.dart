@@ -1,4 +1,4 @@
-// 찢긴 종이·보드 배경을 그리는 CustomPainter
+// CustomPainters that draw the torn paper and board backgrounds
 part of '../main.dart';
 
 class TornPaperPainter extends CustomPainter {

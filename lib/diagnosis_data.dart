@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// 앱 언어 ('ko' 기본, 'en' 선택).
+/// App language ('ko' by default, 'en' optional).
 final ValueNotifier<String> appLang = ValueNotifier<String>('ko');
 
 String tr(String ko, String en) => appLang.value == 'en' ? en : ko;
@@ -25,13 +25,13 @@ class DiagMood {
   final List<String> kwKo, kwEn;
   final String tagKo, tagEn;
 
-  /// 스텔라 의상(MascotPainter costume 키)
+  /// Stella's costume (MascotPainter costume key)
   final String costume;
 
   String get title => tr(titleKo, titleEn);
   String get desc => tr(descKo, descEn);
 
-  /// 한 줄로 보는 유형 이름 (무드 버튼 설명, 결과 막대 옆에 쓴다)
+  /// One-line type name (used by the mood button hint and next to the result bars)
   String get tag => tr(tagKo, tagEn);
   List<String> get keywords => appLang.value == 'en' ? kwEn : kwKo;
 }
@@ -104,7 +104,7 @@ const diagMoods = <String, DiagMood>{
   ),
 };
 
-/// 결과 화면의 "내 성향" 긴 설명 + 보드에 채우면 좋은 사진 팁
+/// Long "my traits" text for the result screen + photo tip for the board
 const diagMoodLong = <String, ({String ko, String en, String tipKo, String tipEn})>{
   'manifestation': (
     ko: '목표를 머릿속에만 두지 않고 말과 행동으로 꺼내는 타입이에요. 확신이 에너지가 되어 주변까지 움직이게 하죠. 가끔은 쉬어가는 칸도 보드에 하나 남겨 두세요.',
@@ -139,7 +139,7 @@ const diagMoodLong = <String, ({String ko, String en, String tipKo, String tipEn
   ),
 };
 
-/// 이 무드와 가장 잘 맞는 "찰떡" 무드
+/// The mood that pairs best with this one
 const diagBestPartner = <String, String>{
   'manifestation': 'that_girl',
   'soft_life': 'wanderlust',
@@ -161,8 +161,8 @@ class DiagRound {
   String get question => tr(qKo, qEn);
 }
 
-/// 3라운드 × 6장 중 2장 선택.
-///   1) 보드에 담고 싶은 핵심 목표  2) 지금 벗어나고 싶은 상태  3) 1년 뒤 원하는 한 줄 요약
+/// 3 rounds × 6 cards, pick 2 in each.
+///     1) the core goal for the board  2) what you want to leave behind  3) a one-line summary of life a year from now
 const diagRounds = <DiagRound>[
   DiagRound(
     '지금 내 보드 한가운데 채우고 싶은 건?',
@@ -288,7 +288,7 @@ const diagRounds = <DiagRound>[
   ),
 ];
 
-/// 공유 보드 궁합 문구 — 정렬된 무드 페어 키 ("a+b") → (ko, en)
+/// Compatibility lines for a shared board: sorted mood-pair key ("a+b") → (ko, en)
 const diagCompat = <String, (String, String)>{
   'cyber_dream+manifestation': (
     '상상 현실화 듀오 — 말하는 대로 만들어내요 ⚡',

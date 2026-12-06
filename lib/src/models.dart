@@ -1,4 +1,4 @@
-// 무드 테마와 보드 데이터 모델
+// Mood themes and board data models
 part of '../main.dart';
 
 class MoodTheme {
@@ -40,7 +40,7 @@ class MoodTheme {
 }
 
 const moodThemes = {
-  // 개척자 (manifestation) — 딥 퍼플/핑크
+  // Pioneer (manifestation) — deep purple / pink
   'manifestation': MoodTheme(
     deviceBg: Color(0xFF3a2566),
     deviceBg2: Color(0xFF1d1138),
@@ -59,7 +59,7 @@ const moodThemes = {
     glowColor: Color(0x80cf8bff),
     vigColor: Color(0xA60a041e),
   ),
-  // 관찰자 (soft_life) — 베이지/크림/테라코타
+  // Observer (soft_life) — beige / cream / terracotta
   'soft_life': MoodTheme(
     deviceBg: Color(0xFFe6d4b6),
     deviceBg2: Color(0xFFc3a87f),
@@ -78,7 +78,7 @@ const moodThemes = {
     glowColor: Color(0x73b06a44),
     vigColor: Color(0x66785f3c),
   ),
-  // 실천가 (that_girl) — 블랙/골드
+  // Doer (that_girl) — black / gold
   'that_girl': MoodTheme(
     deviceBg: Color(0xFF211e19),
     deviceBg2: Color(0xFF0c0b09),
@@ -97,7 +97,7 @@ const moodThemes = {
     glowColor: Color(0x80cba24f),
     vigColor: Color(0xC8000000),
   ),
-  // 창작자 (cyber_dream) — 딥네이비/시안/핑크 네온
+  // Maker (cyber_dream) — deep navy / cyan / pink neon
   'cyber_dream': MoodTheme(
     deviceBg: Color(0xFF0e1c3c),
     deviceBg2: Color(0xFF050a1c),
@@ -116,7 +116,7 @@ const moodThemes = {
     glowColor: Color(0xBF2fe6ff),
     vigColor: Color(0xB202060f),
   ),
-  // 탐험가 (wanderlust) — 딥틸/아쿠아
+  // Explorer (wanderlust) — deep teal / aqua
   'wanderlust': MoodTheme(
     deviceBg: Color(0xFF15414f),
     deviceBg2: Color(0xFF0a2330),
@@ -217,11 +217,11 @@ class BoardCard {
   CardStyle style;
   int paperColor, textColor;
 
-  /// 사진 프레임: 0 테이프, 1 마스킹테이프, 2 압정, 3 핀, 4 모서리 테이프 (모두 폴라로이드), 5 깔끔한 둥근 프레임
+  /// Photo frame: 0 tape, 1 masking tape, 2 thumbtack, 3 pin, 4 corner tape (all Polaroid), 5 clean rounded frame
   int frame;
 
-  // base64를 한 번만 풀어 같은 바이트 배열을 재사용한다. 화면이 갱신될 때마다 새로
-  // 풀면 Flutter가 매번 "다른 이미지"로 보고 다시 불러서 사진이 흰색으로만 보인다.
+  // Decode base64 only once and reuse the same byte array. If it were decoded anew on every repaint,
+  // Flutter would see a "different image" each time and reload it, leaving photos white.
   Uint8List? _decoded;
   String? _decodedFor;
   Uint8List? get imageBytes {
@@ -287,7 +287,7 @@ class BoardCard {
           : CardStyle.torn,
       paperColor: json['paperColor'] ?? 0xFFF5F0E8,
       textColor: json['textColor'] ?? 0xFF1a1a1a,
-      // 옛 저장본(frameV 없음): 0 테이프, 1 핀, 2 깔끔 → 새 번호로 변환
+      // Old saved data (no frameV): 0 tape, 1 pin, 2 clean → convert to the new numbering
       frame: json['frameV'] == 2
           ? (json['frame'] ?? 0)
           : switch (json['frame'] ?? 0) {

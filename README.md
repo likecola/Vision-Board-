@@ -91,6 +91,16 @@ The bundled `Jua` font is a subset that contains only some Korean characters. Mi
 
 ---
 
+## Anonymous usage counts (optional)
+
+The app can count visits and a few button presses with [GoatCounter](https://www.goatcounter.com) (free, no cookies, no personal data). Photos and board contents are never sent anywhere.
+
+1. Create a site at goatcounter.com.
+2. Put its code (the `xxx` of `xxx.goatcounter.com`) into `VB_GOATCOUNTER` in `web/index.html`.
+3. Rebuild and deploy. While the code is empty, nothing is counted.
+
+Events: `quiz-done/<mood>`, `export/story-image`, `export/story-video`, `export/png`, `share/opened` (share sheet opened), `share/saved-file`. The code is in `lib/analytics.dart`.
+
 ## Photos and licensing
 
 The app ships with no photos. Everyone adds their own to the empty photo slots.

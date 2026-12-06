@@ -1,8 +1,8 @@
-// 사진 장식(테이프·압정·핀)과 화면 효과 painter
+// Photo decorations (tape, thumbtack, pins) and screen-effect painters
 part of '../main.dart';
 
-// 무드 전환: 암전 + 스캔라인
-// 마스킹테이프: 파스텔 바탕 + 대각선 줄무늬, 양 끝은 살짝 톱니
+// Mood switch: blackout + scanlines
+// Masking tape: pastel base + diagonal stripes, with slightly serrated ends
 class _WashiTapePainter extends CustomPainter {
   _WashiTapePainter(this.color);
   final Color color;
@@ -41,7 +41,7 @@ class _WashiTapePainter extends CustomPainter {
   bool shouldRepaint(_WashiTapePainter old) => old.color != color;
 }
 
-// 압정: 위에서 본 모습 — 바닥 링 + 볼록한 머리 + 반짝임 (22x22 기준)
+// Thumbtack: top-down view — base ring + domed head + glint (drawn at 22x22)
 class _TackPainter extends CustomPainter {
   _TackPainter(this.color);
   final Color color;
@@ -51,7 +51,7 @@ class _TackPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 22);
     const c = Offset(11, 10);
-    // 그림자
+    // shadow
     canvas.drawCircle(
       c.translate(2.2, 3.4),
       8.4,
@@ -61,13 +61,13 @@ class _TackPainter extends CustomPainter {
             ? null
             : const MaskFilter.blur(BlurStyle.normal, 1.8),
     );
-    // 바닥 링(어두운 가장자리)
+    // base ring (dark edge)
     canvas.drawCircle(
       c,
       8.6,
       Paint()..color = Color.lerp(color, Colors.black, .45)!,
     );
-    // 볼록한 머리
+    // domed head
     final dome = Rect.fromCircle(center: c.translate(-.3, -.5), radius: 7.4);
     canvas.drawCircle(
       c.translate(-.3, -.5),
@@ -84,7 +84,7 @@ class _TackPainter extends CustomPainter {
           stops: const [0, .5, 1],
         ).createShader(dome),
     );
-    // 반짝임
+    // glint
     canvas.drawOval(
       Rect.fromCenter(center: const Offset(7.6, 6.2), width: 4.2, height: 2.6),
       Paint()..color = Colors.white.withOpacity(.8),
@@ -96,9 +96,9 @@ class _TackPainter extends CustomPainter {
   bool shouldRepaint(_TackPainter old) => old.color != color;
 }
 
-// 무드별 핀 (24x28 기준으로 그린 뒤 크기에 맞춰 늘린다)
-//  manifestation: 금색 별 / soft_life: 꽃 / that_girl: 금색 클립
-//  cyber_dream: 네온 칩 / wanderlust: 위치(지도) 핀
+// Per-mood pins (drawn at 24x28, then stretched to fit)
+//   manifestation: gold star / soft_life: flower / that_girl: gold clip
+//   cyber_dream: neon chip / wanderlust: map location pin
 class _MoodPinPainter extends CustomPainter {
   _MoodPinPainter({
     required this.mood,
@@ -183,7 +183,7 @@ class _MoodPinPainter extends CustomPainter {
       1.3,
       Paint()..color = Colors.white.withOpacity(.85),
     );
-    // 작은 반짝임 (무드 보조색)
+    // small glint (mood's secondary color)
     final sp = _star(const Offset(20, 4.5), 3, 1, n: 4);
     canvas.drawPath(sp, Paint()..color = Color.lerp(c2, Colors.white, .5)!);
   }
@@ -278,7 +278,7 @@ class _MoodPinPainter extends CustomPainter {
 
   void _paintChip(Canvas canvas) {
     const c = Offset(12, 12);
-    // 네온 번짐
+    // neon glow
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(center: c, width: 16, height: 16),
@@ -308,7 +308,7 @@ class _MoodPinPainter extends CustomPainter {
         ..strokeWidth = 1.1
         ..color = c1,
     );
-    // 중앙 코어 + 모서리 픽셀(보조색)
+    // central core + corner pixels (secondary color)
     canvas.drawRect(
       Rect.fromCenter(center: c, width: 5, height: 5),
       Paint()..color = c1,
@@ -380,7 +380,7 @@ class _MoodPinPainter extends CustomPainter {
       old.mood != mood || old.c1 != c1 || old.c2 != c2 || old.seed != seed;
 }
 
-// 빈 사진 칸의 대각선 줄무늬
+// Diagonal stripes of an empty photo slot
 class _StripeTilePainter extends CustomPainter {
   final Color color;
   _StripeTilePainter({required this.color});
@@ -405,7 +405,7 @@ class _StripeTilePainter extends CustomPainter {
 }
 
 class MoodTransitionPainter extends CustomPainter {
-  final double t; // 0(평소) → 1(완전 암전) → 0(복귀)
+  final double t; // 0 (normal) → 1 (full blackout) → 0 (back)
   final Color color;
   MoodTransitionPainter({required this.t, required this.color});
 
@@ -414,13 +414,13 @@ class MoodTransitionPainter extends CustomPainter {
     if (t <= 0.001) return;
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
 
-    // 암전 (검은 페이드)
+    // blackout (black fade)
     canvas.drawRect(
       rect,
       Paint()..color = Colors.black.withOpacity((t * 0.92).clamp(0.0, 0.92)),
     );
 
-    // 스캔라인이 위에서 아래로 휙 지나가는 효과
+    // scanline sweeping quickly from top to bottom
     final scanY = t * size.height * 1.4 - size.height * 0.2;
     final scanPaint = Paint()
       ..shader = LinearGradient(
@@ -435,7 +435,7 @@ class MoodTransitionPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, scanY - 60, size.width, 120));
     canvas.drawRect(Rect.fromLTWH(0, scanY - 60, size.width, 120), scanPaint);
 
-    // 가는 가로 스캔라인 텍스처 (은은하게)
+    // thin horizontal scanline texture (subtle)
     final linePaint = Paint()..color = color.withOpacity(0.06 * t);
     for (double y = 0; y < size.height; y += 3) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
@@ -454,7 +454,7 @@ class _BloomPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 위쪽 중앙에서 퍼지는 은은한 빛 (화면 합성이라 밝은 부분만 더해진다)
+    // soft light spreading from the top center (screen blending, so only bright areas add)
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     final paint = Paint()
       ..shader = RadialGradient(

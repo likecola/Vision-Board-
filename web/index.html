@@ -19,18 +19,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Vision boards are hard to start. Answer 3 questions, get a board that fits your mood, then just add your photos. 비전보드, 사진만 모으면 끝.">
+
+  <!-- Link previews (KakaoTalk, Instagram DM, iMessage, X, Slack…) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="2027 Vision Board">
+  <meta property="og:title" content="2027 Vision Board ✦ 비전보드, 사진만 모으면 끝">
+  <meta property="og:description" content="3 questions → a board that fits your mood → just add your photos. 질문 3개로 나만의 2027 비전보드를 만들어요.">
+  <meta property="og:url" content="https://likecola.github.io/Vision-Board-/">
+  <meta property="og:image" content="https://likecola.github.io/Vision-Board-/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="2027 Vision Board ✦ 비전보드, 사진만 모으면 끝">
+  <meta name="twitter:description" content="3 questions → a board that fits your mood → just add your photos.">
+  <meta name="twitter:image" content="https://likecola.github.io/Vision-Board-/og-image.png">
+  <meta name="theme-color" content="#0b0717">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="vision_board">
+  <meta name="apple-mobile-web-app-title" content="Vision Board">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Vision Board</title>
+  <title>2027 Vision Board</title>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body { margin: 0; height: 100%; background: #0b0717; }
@@ -45,6 +60,25 @@
 </head>
 <body>
   <div id="boot-loading">LOADING...</div>
+  <script>
+    // Anonymous visit + event counters via GoatCounter (https://www.goatcounter.com).
+    // Put your site code here (the "xxx" of xxx.goatcounter.com). Leave it empty to turn counting off.
+    var VB_GOATCOUNTER = '';
+    window.vbTrack = function (name) {
+      try {
+        if (window.goatcounter && window.goatcounter.count) {
+          window.goatcounter.count({ path: name, title: name, event: true });
+        }
+      } catch (e) {}
+    };
+    if (VB_GOATCOUNTER) {
+      var gc = document.createElement('script');
+      gc.async = true;
+      gc.src = 'https://gc.zgo.at/count.js';
+      gc.setAttribute('data-goatcounter', 'https://' + VB_GOATCOUNTER + '.goatcounter.com/count');
+      document.body.appendChild(gc);
+    }
+  </script>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('boot-loading');

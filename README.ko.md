@@ -91,6 +91,11 @@ tools/build_web.sh          배포용 빌드
 
 ---
 
+## 익명 사용 통계 (선택)
+
+[GoatCounter](https://www.goatcounter.com)(무료, 쿠키·개인정보 없음)로 방문 수와 몇 가지 버튼 누름 횟수를 셀 수 있어요. 사진과 보드 내용은 어디로도 보내지 않아요.
+`web/index.html`의 `VB_GOATCOUNTER`에 사이트 코드를 넣고 다시 배포하면 켜져요. 비워 두면 아무것도 세지 않아요. 이벤트는 `quiz-done/<무드>`, `export/story-image`, `export/story-video`, `export/png`, `share/opened`, `share/saved-file` 이에요.
+
 ## 사진과 라이선스
 
 앱에는 사진을 넣지 않았습니다. 빈 사진 칸에 각자 자기 사진을 올려 씁니다.

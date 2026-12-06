@@ -9,14 +9,14 @@ import 'intro.dart' show Mascot;
 import 'fonts.dart';
 import 'web_synth.dart';
 
-// 무드 찾기(퀴즈) 화면
+// Mood finder (quiz) screen
 //
-// 안내 → 3라운드(카드 6장 중 2장) → 분석 → 결과.
-// 콘솔의 D-패드 / A / B, 키보드, 터치로 모두 조작할 수 있다.
+// Intro → 3 rounds (pick 2 of 6 cards) → analysis → result.
+// Works with the console's D-pad / A / B, the keyboard, and touch.
 
 enum DiagKey { up, down, left, right, a, b }
 
-/// 콘솔 버튼(D-패드/A/B)을 진단 화면으로 전달하는 다리.
+/// Bridge that forwards the console buttons (D-pad/A/B) to the quiz screen.
 class DiagnosisController {
   void Function(DiagKey)? _handler;
   void press(DiagKey k) => _handler?.call(k);
@@ -68,20 +68,20 @@ class DiagnosisScreen extends StatefulWidget {
     required this.onClose,
   });
 
-  /// 지금 콘솔 무드의 팔레트
+  /// Palette of the console's current mood
   final DiagPalette palette;
 
-  /// 무드 키 → 팔레트 (결과 카드용)
+  /// Mood key → palette (for the result cards)
   final DiagPalette Function(String mood) paletteOf;
   final DiagnosisController controller;
 
-  /// 분석이 끝나 결과가 정해졌을 때 (저장·효과음용)
+  /// Called once the analysis is done and the result is decided (for saving / sound)
   final void Function(String mood, Map<String, int> scores) onResult;
 
-  /// "내 보드 만들기"
+  /// "Make my board"
   final void Function(String mood) onBuild;
 
-  /// 건너뛰기
+  /// Skip
   final VoidCallback onClose;
 
   @override
@@ -154,8 +154,8 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     _sayEn = en;
   }
 
-  // ── 입력 ──
-  static const _nextIdx = 6; // 커서 6 = "A 다음" 버튼
+  // ── Input ──
+  static const _nextIdx = 6; // cursor 6 = the "A next" button
   int _lastCard = 0;
 
   void _onKey(DiagKey k) {
@@ -188,7 +188,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
         WebSynth.instance.dpadBlip();
         setState(() {
           if (_cursor == _nextIdx) {
-            // 버튼에서는 왼쪽/위로 카드로 돌아간다.
+            // On the buttons, left/up goes back to the cards.
             if (k == DiagKey.left || k == DiagKey.up) _cursor = _lastCard;
             return;
           }
@@ -255,7 +255,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     });
   }
 
-  // 라운드별 반응 — 질문 성격에 맞춰 다르게 (2번째 질문은 "벗어나고 싶은 것").
+  // Reactions per round, matched to the question ("what you want to leave behind" is the 2nd).
   static const _reactionsByRound = <List<(String, String)>>[
     [
       ('오, 이거야?', 'Oh, this one?'),
@@ -370,7 +370,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     });
   }
 
-  // ── 공통 부품 ──
+  // ── Shared pieces ──
   double _wave(double t, double period) =>
       (1 - cos(2 * pi * ((t % period) / period))) / 2;
 
@@ -602,7 +602,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  // ── 안내 ──
+  // ── Intro ──
   Widget _guideStep(String n, String ko, String en) {
     final p = widget.palette;
     return Padding(
@@ -695,7 +695,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  // ── 라운드 ──
+  // ── Rounds ──
   Widget _buildRound(BoxConstraints box, bool wide) {
     final p = widget.palette;
     final round = diagRounds[_round];
@@ -851,7 +851,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // 모든 카드가 같은 모양: 어떤 무드인지 짐작되지 않게 아이콘 대신 작은 별만 둔다.
+                      // All cards look the same: only a small star instead of an icon, so the mood can't be guessed.
                       Icon(
                         Icons.auto_awesome,
                         size: wide ? 20 : 17,
@@ -895,7 +895,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  // ── 분석 ──
+  // ── Analysis ──
   Widget _buildAnalyzing() {
     final p = widget.palette;
     final t = _clock.value * 3600.0;
@@ -920,7 +920,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  // ── 결과 ──
+  // ── Result ──
   Widget _buildResult(BoxConstraints box, bool wide) {
     final p = widget.palette;
     final res = _result!;
@@ -1114,7 +1114,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen>
     );
   }
 
-  /// "최상의 조합" — 내 1·2위 무드 조합 + 가장 잘 맞는 찰떡 무드
+  /// "Best combo" — my top two moods + the mood that pairs best
   Widget _buildCombo(double cardW, String top, String second, bool hasSecond) {
     final p = widget.palette;
     final a = diagMoods[top]!;
