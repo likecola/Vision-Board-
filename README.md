@@ -99,7 +99,7 @@ The app can count visits and a few button presses with [GoatCounter](https://www
 2. Put its code (the `xxx` of `xxx.goatcounter.com`) into `VB_GOATCOUNTER` in `web/index.html`.
 3. Rebuild and deploy. While the code is empty, nothing is counted.
 
-Events: `quiz-done/<mood>`, `export/story-image`, `export/story-video`, `export/png`, `share/opened` (share sheet opened), `share/saved-file`. The code is in `lib/analytics.dart`.
+Events: `quiz-done/<mood>`, `export/story-image`, `export/story-video`, `export/png`, `share/opened` (share sheet opened), `share/saved-file`, `board/photo-added`, `board/menu-opened`, `board/export-sheet`. The code is in `lib/analytics.dart`.
 
 ## Photos and licensing
 

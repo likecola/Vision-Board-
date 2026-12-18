@@ -1569,6 +1569,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   Future<void> _pickImage() async {
     final prep = await _chooseAndPrepPhoto();
     if (prep == null || !mounted) return;
+    track('board/photo-added');
     final rng = Random();
     final bw = _boardW > 0 ? _boardW : 600.0;
     final bh = _boardH > 0 ? _boardH : 600.0;
@@ -1606,6 +1607,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     if (index < 0 || index >= cards.length) return;
     final prep = await _chooseAndPrepPhoto();
     if (prep == null || !mounted || index >= cards.length) return;
+    track('board/photo-added');
     final aspect = prep.aspect.clamp(.75, 1.35);
     setState(() {
       final c = cards[index];
@@ -2933,6 +2935,7 @@ class _VisionBoardPageState extends State<VisionBoardPage>
   // MENU — 5 large tiles (Add / Background / Find mood / Export / New board)
   // On first open (or when ? is pressed), a translucent frame explains what each tile does.
   Future<void> _showMenuSheet() async {
+    track('board/menu-opened');
     final t = _theme;
     final prefs = await SharedPreferences.getInstance();
     final seen = prefs.getBool('menu_help_seen') ?? false;
@@ -3400,7 +3403,12 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     ),
   ]);
 
-  Future<void> _showExportSheet() => _showChoiceSheet('EXPORT', [
+  Future<void> _showExportSheet() {
+    track('board/export-sheet');
+    return _showExportChoices();
+  }
+
+  Future<void> _showExportChoices() => _showChoiceSheet('EXPORT', [
     (
       icon: Icons.smartphone_sharp,
       label: tr('스토리 이미지 (9:16)', 'Story image (9:16)'),
