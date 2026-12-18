@@ -789,8 +789,17 @@ class _VisionBoardPageState extends State<VisionBoardPage>
     return null;
   }
 
+  /// A photo frame that has no picture yet (shows the dashed "add photo" tile).
+  bool _isEmptySlot(BoardCard c) =>
+      c.text == null && c.imageBytes == null && !_hasAsset(c.imageUrl);
+
   void _boardTap(Offset p, double sw, double sh) {
     final hit = _hitCard(p, sw, sh);
+    if (hit != null && _isEmptySlot(cards[hit])) {
+      // Tapping an empty frame opens the photo picker straight away.
+      _replaceCardImage(hit);
+      return;
+    }
     _selectCard(hit == null || hit == selectedIndex ? null : hit);
   }
 
